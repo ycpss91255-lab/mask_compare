@@ -56,7 +56,11 @@ fn cfg(centroid: bool, non_overlap: bool) -> CompareConfig {
 fn single(a: Mask, b: Mask, cfg: &CompareConfig) -> Comparison {
     let out = compare(&set("A", vec![(1, a)]), &set("B", vec![(2, b)]), cfg)
         .expect("objects on both sides");
-    assert_eq!(out.len(), 1, "one object per side -> exactly one comparison");
+    assert_eq!(
+        out.len(),
+        1,
+        "one object per side -> exactly one comparison"
+    );
     out.into_iter().next().unwrap()
 }
 
