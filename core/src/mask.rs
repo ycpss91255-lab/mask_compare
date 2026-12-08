@@ -81,6 +81,30 @@ impl Mask {
             .map(move |(i, _)| ((i % w) as u64, (i / w) as u64))
     }
 
+    /// `(x, y)` of every foreground pixel, in row-major order.
+    pub(crate) fn foreground_points(&self) -> Vec<(u64, u64)> {
+        self.foreground().collect()
+    }
+
+    /// `(x, y)` of every boundary pixel: a foreground pixel with at least one
+    /// 4-neighbour that is background or outside the image.
+    pub(crate) fn boundary_points(&self) -> Vec<(u64, u64)> {
+        let (w, h) = (u64::from(self.width), u64::from(self.height));
+        let fg = |x: u64, y: u64| self.data[(y * w + x) as usize];
+        self.foreground()
+            .filter(|&(x, y)| {
+                x == 0
+                    || y == 0
+                    || x + 1 == w
+                    || y + 1 == h
+                    || !fg(x - 1, y)
+                    || !fg(x + 1, y)
+                    || !fg(x, y - 1)
+                    || !fg(x, y + 1)
+            })
+            .collect()
+    }
+
     /// Mean of foreground pixel coordinates (pixel center at the integer index).
     ///
     /// Coordinates are summed exactly in `u64` and divided once. Callers must
@@ -111,7 +135,11 @@ impl Mask {
     /// this (`SizeMismatch`) before calling. A mismatch here would make `zip`
     /// silently truncate, hence the debug assertion.
     pub(crate) fn non_overlap(&self, other: &Mask) -> u64 {
-        debug_assert_eq!(self.size(), other.size(), "non_overlap needs equal mask sizes");
+        debug_assert_eq!(
+            self.size(),
+            other.size(),
+            "non_overlap needs equal mask sizes"
+        );
         self.data
             .iter()
             .zip(&other.data)

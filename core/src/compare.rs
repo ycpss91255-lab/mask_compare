@@ -40,13 +40,22 @@ pub struct CentroidDelta {
     pub distance: f64,
 }
 
+/// Boundary comparison; both measures are computed together.
+#[derive(Debug, Clone, PartialEq)]
+pub struct BoundaryDistance {
+    /// Symmetric Hausdorff distance between the two boundary pixel sets.
+    pub hausdorff: f64,
+    /// Min distance between any A and any B foreground pixel; 0 iff overlap.
+    pub gap: f64,
+}
+
 /// Result for one (A object, B object) pair. `None` = metric not selected.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Comparison {
     pub a_id: u32,
     pub b_id: u32,
     pub centroid: Option<CentroidDelta>,
-    pub boundary_distance: Option<f64>,
+    pub boundary: Option<BoundaryDistance>,
     pub non_overlap_pixels: Option<u64>,
 }
 
@@ -141,14 +150,13 @@ fn best_confidence<'a>(objs: &[&'a Instance]) -> &'a Instance {
 }
 
 fn compare_pair(a: &Instance, b: &Instance, metrics: &Metrics) -> Comparison {
-    if metrics.boundary {
-        todo!("boundary: driven by a later test")
-    }
     Comparison {
         a_id: a.id,
         b_id: b.id,
         centroid: metrics.centroid.then(|| centroid_delta(&a.mask, &b.mask)),
-        boundary_distance: None,
+        boundary: metrics
+            .boundary
+            .then(|| boundary_distance(&a.mask, &b.mask)),
         non_overlap_pixels: metrics.non_overlap.then(|| a.mask.non_overlap(&b.mask)),
     }
 }
@@ -165,4 +173,38 @@ fn centroid_delta(a: &Mask, b: &Mask) -> CentroidDelta {
         dy,
         distance: dx.hypot(dy),
     }
+}
+
+/// Needs no common mask size. Brute force O(n * m).
+fn boundary_distance(a: &Mask, b: &Mask) -> BoundaryDistance {
+    let (ba, bb) = (a.boundary_points(), b.boundary_points());
+    let hausdorff_sq = directed_hausdorff_sq(&ba, &bb).max(directed_hausdorff_sq(&bb, &ba));
+    let gap_sq = min_dist_sq(&a.foreground_points(), &b.foreground_points());
+    BoundaryDistance {
+        hausdorff: (hausdorff_sq as f64).sqrt(),
+        gap: (gap_sq as f64).sqrt(),
+    }
+}
+
+/// Squared Euclidean distance between pixel centers (exact in integers).
+fn dist_sq(p: (u64, u64), q: (u64, u64)) -> u64 {
+    let (dx, dy) = (p.0.abs_diff(q.0), p.1.abs_diff(q.1));
+    dx * dx + dy * dy
+}
+
+/// Min squared distance from `p` to any point of `set` (non-empty).
+fn nearest_sq(p: (u64, u64), set: &[(u64, u64)]) -> u64 {
+    set.iter().map(|&q| dist_sq(p, q)).min().unwrap_or(u64::MAX)
+}
+
+/// max over `from` of the nearest squared distance into `to`.
+fn directed_hausdorff_sq(from: &[(u64, u64)], to: &[(u64, u64)]) -> u64 {
+    from.iter().map(|&p| nearest_sq(p, to)).max().unwrap_or(0)
+}
+
+fn min_dist_sq(a: &[(u64, u64)], b: &[(u64, u64)]) -> u64 {
+    a.iter()
+        .map(|&p| nearest_sq(p, b))
+        .min()
+        .unwrap_or(u64::MAX)
 }
