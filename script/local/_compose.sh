@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Shared by test.sh / lint.sh / build.sh: run a bash snippet in a compose
 # service of this repo, with the repo mounted at /src/mask_compare and the
-# ROS environment sourced.
+# ROS environment and then the interface packages (/opt/interfaces/install,
+# built from interfaces.repos) sourced.
 #
 #   rs_compose_run <service> <ro|rw> [docker run opts...] -- <snippet> [args...]
 #
@@ -34,6 +35,6 @@ rs_compose_run() {
     -w /src/mask_compare \
     "${opts[@]}" \
     "${service}" \
-    bash -c 'source "/opt/ros/${ROS_DISTRO}/setup.bash" && '"${snippet}" \
+    bash -c 'source "/opt/ros/${ROS_DISTRO}/setup.bash" && source /opt/interfaces/install/setup.bash && '"${snippet}" \
     bash "$@"
 }
