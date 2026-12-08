@@ -5,7 +5,7 @@
 #   parameter keeps its default ~/input/<port> (-p wins over -r).
 #
 # Fixture: test/fixtures/topic_probe, a standalone Cargo package depending
-# on node_ros (ros/). It declares the mandatory parameters
+# on mask_compare_ros (ros/). It declares the mandatory parameters
 # topics.input.data / topics.output.data (no default in code), subscribes to
 # the input and publishes the output (std_msgs/String). It carries a
 # COLCON_IGNORE so the colcon fixture build (03_custom_msg) skips it.
@@ -123,7 +123,7 @@ expect_topics() {
   [ "${PUBS}" = "$2" ] || { echo "expected output topic $2"; return 1; }
 }
 
-@test "topic_probe fixture builds against node_ros" {
+@test "topic_probe fixture builds against mask_compare_ros" {
   require_probe
 }
 

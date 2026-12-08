@@ -1,10 +1,10 @@
-//! node_ros::logging forwards `log` records to the node's ROS logger
+//! mask_compare_ros::logging forwards `log` records to the node's ROS logger
 //! (doc/node-spec.md, "log"). Level mapping:
 //! trace/debug -> DEBUG, info -> INFO, warn -> WARN, error -> ERROR.
 
 use log::Level;
-use node_ros::logging::severity;
-use node_ros::rclrs::LogSeverity;
+use mask_compare_ros::logging::severity;
+use mask_compare_ros::rclrs::LogSeverity;
 
 #[test]
 fn log_levels_map_to_ros_severities() {
