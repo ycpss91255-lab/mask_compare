@@ -13,6 +13,13 @@ pub struct Metrics {
     pub non_overlap: bool,
 }
 
+impl Metrics {
+    /// At least one metric selected; all off is `CompareError::NoMetricSelected`.
+    pub(crate) fn any(&self) -> bool {
+        self.centroid || self.boundary || self.non_overlap
+    }
+}
+
 /// How objects are paired when a side has more than one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Pairing {

@@ -70,13 +70,15 @@ pub enum CompareError {
 }
 
 /// Compare the objects of `a` and `b` as configured by `cfg`.
+///
+/// Returns one `Comparison` per pair chosen by `cfg.pairing`.
 pub fn compare(
     a: &MaskSet,
     b: &MaskSet,
     cfg: &CompareConfig,
 ) -> Result<Vec<Comparison>, CompareError> {
-    let m = &cfg.metrics;
-    if !(m.centroid || m.boundary || m.non_overlap) {
+    // Check order (contract): NoMetricSelected -> NoObjects -> SizeMismatch.
+    if !cfg.metrics.any() {
         return Err(CompareError::NoMetricSelected);
     }
     if cfg.pairing != Pairing::AllPairs {
