@@ -6,6 +6,4 @@ docker_run := "docker run --rm -u " + `id -u` + ":" + `id -g` + " -v " + justfil
 test *args:
     {{docker_run}} cargo test --workspace {{args}}
 
-# Format check + clippy inside Docker.
-lint:
-    {{docker_run}} sh -c "cargo fmt --all --check && cargo clippy --workspace --all-targets -- -D warnings"
+# lint (rustfmt + clippy) comes with the ros_node-rs template; rust:1-bookworm lacks both components.
