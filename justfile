@@ -6,9 +6,10 @@ docker_run := "docker run --rm -u " + `id -u` + ":" + `id -g` + " -v " + justfil
 build:
     docker build -q -t {{image}} -f docker/dev.Dockerfile docker
 
-# Run all core unit tests inside Docker (no ROS needed).
+# Run all core unit tests, then the CI gate workflow check, inside Docker (no ROS needed).
 test *args: build
     {{docker_run}} cargo test --workspace {{args}}
+    {{docker_run}} sh tests/ci_gate_test.sh
 
 # Format check + clippy inside Docker.
 lint: build
