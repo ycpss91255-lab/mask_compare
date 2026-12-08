@@ -1,0 +1,4 @@
+[workspace]
+resolver = "2"
+members = ["core"]
+# `ros` crate is added when ros_node-rs#1 (template) lands.
