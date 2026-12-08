@@ -60,6 +60,12 @@ pub struct Comparison {
     pub centroid: Option<CentroidDelta>,
     pub boundary: Option<BoundaryDistance>,
     pub non_overlap_pixels: Option<u64>,
+    /// |A AND B|; `Some` iff the non_overlap metric is selected.
+    pub overlap_pixels: Option<u64>,
+    /// Foreground pixel count of the A object (always filled).
+    pub a_pixels: u64,
+    /// Foreground pixel count of the B object (always filled).
+    pub b_pixels: u64,
 }
 
 /// Compare the objects of `a` and `b` as configured by `cfg`.
@@ -161,6 +167,9 @@ fn compare_pair(a: &Instance, b: &Instance, metrics: &Metrics) -> Comparison {
             .boundary
             .then(|| boundary_distance(&a.mask, &b.mask)),
         non_overlap_pixels: metrics.non_overlap.then(|| a.mask.non_overlap(&b.mask)),
+        overlap_pixels: metrics.non_overlap.then(|| a.mask.overlap(&b.mask)),
+        a_pixels: a.mask.pixel_count(),
+        b_pixels: b.mask.pixel_count(),
     }
 }
 

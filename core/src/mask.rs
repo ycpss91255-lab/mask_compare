@@ -144,4 +144,14 @@ impl Mask {
             .filter(|&(&a, &b)| a != b)
             .count() as u64
     }
+
+    /// Pixels foreground in both masks (|A AND B|). Same-size rule as `non_overlap`.
+    pub(crate) fn overlap(&self, other: &Mask) -> u64 {
+        debug_assert_eq!(self.size(), other.size(), "overlap needs equal mask sizes");
+        self.data
+            .iter()
+            .zip(&other.data)
+            .filter(|&(&a, &b)| a && b)
+            .count() as u64
+    }
 }
