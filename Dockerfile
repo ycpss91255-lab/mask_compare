@@ -290,6 +290,27 @@ ENV LANG="en_US.UTF-8"
 ENV LANGUAGE="en_US:en"
 ENV TZ="${TZ}"
 
+############################## interfaces ##############################
+# mask_compare: interface packages pinned in interfaces.repos (tags only),
+# vcs-imported and colcon-built into /opt/interfaces/install with ROS
+# sourced, so rosidl generates the C, Python and Rust (share/<pkg>/rust,
+# picked up by ros-env) bindings. Later stages copy the install tree; the
+# test helper sources it after ROS. Same layout as ros_node-rs#9.
+FROM sys AS interfaces
+
+SHELL ["/bin/bash", "-x", "-euo", "pipefail", "-c"]
+
+COPY interfaces.repos /tmp/interfaces/interfaces.repos
+RUN mkdir -p /tmp/interfaces/src /opt/interfaces && \
+    vcs import --shallow --input /tmp/interfaces/interfaces.repos /tmp/interfaces/src && \
+    set +u && source "/opt/ros/${ROS_DISTRO}/setup.bash" && set -u && \
+    COLCON_LOG_PATH=/tmp/interfaces/log colcon build \
+        --base-paths /tmp/interfaces/src \
+        --build-base /tmp/interfaces/build \
+        --install-base /opt/interfaces/install \
+        --event-handlers console_direct+ && \
+    rm -rf /tmp/interfaces
+
 ############################## devel-base ##############################
 # mask_compare: BASE_IMAGE is the ros_node-rs template's shared rust-base
 # image (ROS 2 Humble + Rust + rosidl_generator_rs + colcon cargo plugins,
@@ -301,6 +322,10 @@ ARG DEBIAN_FRONTEND=noninteractive
 
 # hadolint tracks SHELL per stage (the sys stage sets it too).
 SHELL ["/bin/bash", "-x", "-euo", "pipefail", "-c"]
+
+# Interface packages (stage `interfaces`); source after ROS:
+#   source /opt/interfaces/install/setup.bash
+COPY --from=interfaces /opt/interfaces/install /opt/interfaces/install
 
 # devel image user: the account the build is handed (base fills
 # USER_NAME / USER_UID / ... from the host account), as in base's own
