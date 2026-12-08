@@ -6,10 +6,10 @@
 
 mod compare;
 mod config;
+mod error;
 mod mask;
 
-pub use compare::{
-    compare, CentroidDelta, CompareError, Comparison, Instance, MaskSet, Point, Side,
-};
+pub use compare::{compare, CentroidDelta, Comparison, Instance, MaskSet, Point};
 pub use config::{CompareConfig, Metrics, Pairing};
+pub use error::{CompareError, Side};
 pub use mask::{Mask, MaskError};

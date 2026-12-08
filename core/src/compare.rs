@@ -1,6 +1,6 @@
 //! Inputs, results and the `compare` entry point.
 
-use crate::{CompareConfig, Mask, Metrics, Pairing};
+use crate::{CompareConfig, CompareError, Mask, Metrics, Pairing, Side};
 
 /// One detected object.
 #[derive(Debug, Clone, PartialEq)]
@@ -17,14 +17,6 @@ pub struct Instance {
 pub struct MaskSet {
     pub label: String,
     pub instances: Vec<Instance>,
-}
-
-/// Which side an error refers to.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Side {
-    A,
-    B,
-    Both,
 }
 
 /// Image point in pixels: x = column, y = row (y grows downward).
@@ -58,41 +50,6 @@ pub struct Comparison {
     pub non_overlap_pixels: Option<u64>,
 }
 
-/// Why a comparison failed (the ROS layer reports FAILED).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CompareError {
-    /// No object (after dropping 0-pixel instances) on `side`.
-    NoObjects { side: Side, labels: Vec<String> },
-    /// A and B masks differ in `(width, height)`.
-    SizeMismatch { a: (u32, u32), b: (u32, u32) },
-    /// All `Metrics` flags are false.
-    NoMetricSelected,
-}
-
-impl std::fmt::Display for CompareError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            CompareError::NoObjects { side, labels } => {
-                let side = match side {
-                    Side::A => "side A",
-                    Side::B => "side B",
-                    Side::Both => "both sides",
-                };
-                let labels: Vec<String> = labels.iter().map(|l| format!("{l:?}")).collect();
-                write!(f, "no object on {side} (label {})", labels.join(", "))
-            }
-            CompareError::SizeMismatch { a, b } => write!(
-                f,
-                "mask size mismatch: A is {}x{}, B is {}x{} (width x height)",
-                a.0, a.1, b.0, b.1
-            ),
-            CompareError::NoMetricSelected => write!(f, "no metric selected"),
-        }
-    }
-}
-
-impl std::error::Error for CompareError {}
-
 /// Compare the objects of `a` and `b` as configured by `cfg`.
 ///
 /// Returns one `Comparison` per pair chosen by `cfg.pairing`.
@@ -105,8 +62,8 @@ pub fn compare(
     if !cfg.metrics.any() {
         return Err(CompareError::NoMetricSelected);
     }
-    let objs_a: Vec<&Instance> = objects(a);
-    let objs_b: Vec<&Instance> = objects(b);
+    let objs_a = objects(a);
+    let objs_b = objects(b);
     match (objs_a.is_empty(), objs_b.is_empty()) {
         (true, true) => return Err(no_objects(Side::Both, &[a, b])),
         (true, false) => return Err(no_objects(Side::A, &[a])),
@@ -114,29 +71,41 @@ pub fn compare(
         (false, false) => {}
     }
     if cfg.metrics.non_overlap {
-        for ia in &objs_a {
-            for ib in &objs_b {
-                if ia.mask.size() != ib.mask.size() {
-                    return Err(CompareError::SizeMismatch {
-                        a: ia.mask.size(),
-                        b: ib.mask.size(),
-                    });
-                }
+        check_sizes(&objs_a, &objs_b)?;
+    }
+    Ok(pairs(&objs_a, &objs_b, &cfg.pairing)
+        .into_iter()
+        .map(|(ia, ib)| compare_pair(ia, ib, &cfg.metrics))
+        .collect())
+}
+
+/// The (A, B) object pairs to compare, in output order. Both slices are non-empty.
+fn pairs<'a>(
+    objs_a: &[&'a Instance],
+    objs_b: &[&'a Instance],
+    pairing: &Pairing,
+) -> Vec<(&'a Instance, &'a Instance)> {
+    match pairing {
+        Pairing::AllPairs => objs_a
+            .iter()
+            .flat_map(|&ia| objs_b.iter().map(move |&ib| (ia, ib)))
+            .collect(),
+        Pairing::BestConfidence => vec![(best_confidence(objs_a), best_confidence(objs_b))],
+    }
+}
+
+/// Pixel-wise metrics need equal sizes. Checks every A object against every B
+/// object (not only the chosen pair), so the result does not depend on pairing.
+fn check_sizes(objs_a: &[&Instance], objs_b: &[&Instance]) -> Result<(), CompareError> {
+    for ia in objs_a {
+        for ib in objs_b {
+            let (sa, sb) = (ia.mask.size(), ib.mask.size());
+            if sa != sb {
+                return Err(CompareError::SizeMismatch { a: sa, b: sb });
             }
         }
     }
-    let out = match cfg.pairing {
-        Pairing::AllPairs => objs_a
-            .iter()
-            .flat_map(|ia| objs_b.iter().map(|ib| compare_pair(ia, ib, &cfg.metrics)))
-            .collect(),
-        Pairing::BestConfidence => vec![compare_pair(
-            best_confidence(&objs_a),
-            best_confidence(&objs_b),
-            &cfg.metrics,
-        )],
-    };
-    Ok(out)
+    Ok(())
 }
 
 /// Instances with at least one foreground pixel (0-pixel instances are not objects).
