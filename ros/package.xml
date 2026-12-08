@@ -1,13 +1,13 @@
 <?xml version="1.0"?>
 <?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
 <package format="3">
-  <name>node_ros</name>
+  <name>mask_compare_ros</name>
   <version>0.1.0</version>
   <description>ROS 2 adapter around mask_compare_core (rclrs).</description>
   <maintainer email="noreply@example.com">mask_compare</maintainer>
   <license>Apache-2.0</license>
 
-  <depend>std_msgs</depend>
+  <depend>vision_interfaces</depend>
 
   <exec_depend>ros2launch</exec_depend>
 

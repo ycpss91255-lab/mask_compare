@@ -14,7 +14,7 @@
 //! so a PID reused by another process does not look ready.
 //!
 //! ```ignore
-//! let mut readiness = node_ros::ready::Readiness::begin(&node)?;
+//! let mut readiness = mask_compare_ros::ready::Readiness::begin(&node)?;
 //! // ... declare parameters, create endpoints, set up the core ...
 //! readiness.ready()?;
 //! executor.spin(SpinOptions::default()).first_error()?;
