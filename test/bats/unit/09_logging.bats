@@ -1,7 +1,7 @@
 #!/usr/bin/env bats
 # Issue #1, second slice, step 3: log forwarding (doc/node-spec.md, "log").
 #
-# node_core logs with the `log` crate; node_ros::logging forwards the
+# the core logs with the `log` crate; mask_compare_ros::logging forwards the
 # records to the node's ROS logger, so they reach /rosout. The example
 # node's core warns (message contains "empty") on an empty input and still
 # outputs the prefix; a normal input logs no warning. The forwarder
@@ -15,7 +15,7 @@
 ROS_WARN=30
 
 setup_file() {
-  # paused in mask_compare #1 step 0: the example node ros_node was removed; cycle 1 retargets this file to the mask_compare node.
+  # paused in mask_compare #1: the example node was removed; the mask_compare node logs only once it handles requests (cycle 6 retargets this file).
   return 0
   load test_helper
   load node_helper
@@ -23,7 +23,7 @@ setup_file() {
 }
 
 setup() {
-  skip "paused in mask_compare #1 step 0: the example node ros_node was removed; cycle 1 retargets this file to the mask_compare node"
+  skip "paused in mask_compare #1: the example node was removed; the mask_compare node logs only once it handles requests (cycle 6 retargets this file)"
   load test_helper
   load node_helper
   node_setup 200
