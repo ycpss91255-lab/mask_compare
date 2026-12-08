@@ -25,13 +25,25 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 | 方向 | 型別（vision_interfaces） | 說明 |
 |---|---|---|
 | 輸入 | `SegmentationResult` ×2 | `prompt_name` 分別是範例 A 與 B，以 `request_id` 配對 |
-| 輸出 | `MaskComparison` | 每一對物體的比對結果，或失敗原因 |
+| 輸出 | `MaskComparisonArray` | 每個請求一則，內含每一對物體的 `MaskComparison` |
 
 - topic 為 `~/input/<port>`、`~/output/<port>`，port 名稱與 `module.toml` 一致（待 ROS 外層實作時定案）。
 - 每個物體的 mask 是 mono8，**任何非 0 值都算前景**（vision_interfaces 規定為 0／255）。
-- 沒選的量法，在輸出中以 vision_interfaces 文件規定的「未提供」值表示（浮點為 NaN，整數為 -1）。
-- `MaskComparison` 一則放一對還是多對：**定義待確認**（已上報）。
-- 輸出欄位名稱（中心點、`hausdorff`、`gap`、不重疊面積等）已在 [vision_interfaces#1](https://github.com/ycpss91255-lab/vision_interfaces/issues/1) 提案，待該 issue 定案；本文件用的是核心的欄位名稱。
+- 失敗不放在輸出訊息裡，由排程器的步驟狀態回報（FAILED 與原因，見下方「失敗」）。
+
+### 核心結果與訊息欄位的對應
+
+訊息格式依 [vision_interfaces#1](https://github.com/ycpss91255-lab/vision_interfaces/issues/1) 的約定。每一筆核心 `Comparison` 對應一個 `MaskComparison`，依輸出順序放進 `MaskComparisonArray`。
+
+| 核心欄位 | `MaskComparison` 欄位 | 說明 |
+|---|---|---|
+| A 邊的 `MaskSet.label`、`a_id` | `prompt_name_a`、`instance_id_a` | 這一對中 A 物體是誰 |
+| B 邊的 `MaskSet.label`、`b_id` | `prompt_name_b`、`instance_id_b` | 這一對中 B 物體是誰 |
+| `centroid.a`、`centroid.b` | `centroid_a`、`centroid_b` | `geometry_msgs/Point`，x、y 為 pixel 座標，z 固定為 0 |
+| `boundary.hausdorff`、`boundary.gap` | `boundary_hausdorff`、`boundary_gap` | pixel |
+| `centroid` 的 `dx`、`dy`、`distance`，`non_overlap_pixels`、`overlap_pixels`、`a_pixels`、`b_pixels` | 見 vision_interfaces 的 `MaskComparison` 文件 | |
+
+沒計算的值（量法沒選）：浮點欄位填 NaN，整數欄位填 -1（整數欄位為 int64，所以能放 -1）。`a_pixels`、`b_pixels` 永遠有值。
 
 ### 失敗（FAILED）
 
@@ -61,7 +73,10 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
   - `hausdorff`：A、B 兩組**邊界 pixel** 之間的對稱 Hausdorff 距離，也就是「任一邊的邊界點到另一邊最近邊界點的距離」的最大值。反映形狀與位置整體差多少；只有兩組邊界完全相同時才是 0。
   - `gap`：A、B **前景 pixel** 之間的最近距離，也就是兩物體最窄的間隙。兩物體有重疊（包括一個完全包住另一個）時為 0；左右或上下緊貼、沒有重疊時為 1；斜角相鄰時為 √2。
   - 邊界 pixel 的判定方式見下方「邊角案例」。
-- **不重疊面積**：只在其中一個 mask 為前景的 pixel 數（A XOR B）。兩物體完全不重疊時，數值等於兩者面積相加。
+- **不重疊面積**（`non_overlap_pixels`）：只在其中一個 mask 為前景的 pixel 數（A XOR B）。兩物體完全不重疊時，數值等於兩者面積相加。
+  - 選了這一項時，同時輸出**重疊面積** `overlap_pixels`（兩個 mask 都是前景的 pixel 數，A AND B）。兩者的關係是 `non_overlap = a_pixels + b_pixels − 2 × overlap`。
+  - 這兩個值都是逐 pixel 比較，所以要求兩邊 mask 尺寸相同。
+- **各物體面積**（`a_pixels`、`b_pixels`）：A、B 物體各自的前景 pixel 數。不屬於任何量法，**永遠輸出**，兩邊 mask 尺寸不同也能算。
 
 ### 配對方式
 

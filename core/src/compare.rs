@@ -159,6 +159,9 @@ fn best_confidence<'a>(objs: &[&'a Instance]) -> &'a Instance {
 }
 
 fn compare_pair(a: &Instance, b: &Instance, metrics: &Metrics) -> Comparison {
+    let (a_pixels, b_pixels) = (a.mask.pixel_count(), b.mask.pixel_count());
+    // One pixel-wise pass; |A XOR B| = |A| + |B| - 2 |A AND B|.
+    let overlap = metrics.non_overlap.then(|| a.mask.overlap(&b.mask));
     Comparison {
         a_id: a.id,
         b_id: b.id,
@@ -166,10 +169,10 @@ fn compare_pair(a: &Instance, b: &Instance, metrics: &Metrics) -> Comparison {
         boundary: metrics
             .boundary
             .then(|| boundary_distance(&a.mask, &b.mask)),
-        non_overlap_pixels: metrics.non_overlap.then(|| a.mask.non_overlap(&b.mask)),
-        overlap_pixels: metrics.non_overlap.then(|| a.mask.overlap(&b.mask)),
-        a_pixels: a.mask.pixel_count(),
-        b_pixels: b.mask.pixel_count(),
+        non_overlap_pixels: overlap.map(|both| a_pixels + b_pixels - 2 * both),
+        overlap_pixels: overlap,
+        a_pixels,
+        b_pixels,
     }
 }
 

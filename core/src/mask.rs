@@ -127,25 +127,11 @@ impl Mask {
         (self.width, self.height)
     }
 
-    /// Pixels foreground in exactly one of the two masks (|A XOR B|).
+    /// Pixels foreground in both masks (|A AND B|).
     ///
     /// Pixel-wise, so both masks must have the same size; `compare` checks
     /// this (`SizeMismatch`) before calling. A mismatch here would make `zip`
     /// silently truncate, hence the debug assertion.
-    pub(crate) fn non_overlap(&self, other: &Mask) -> u64 {
-        debug_assert_eq!(
-            self.size(),
-            other.size(),
-            "non_overlap needs equal mask sizes"
-        );
-        self.data
-            .iter()
-            .zip(&other.data)
-            .filter(|&(&a, &b)| a != b)
-            .count() as u64
-    }
-
-    /// Pixels foreground in both masks (|A AND B|). Same-size rule as `non_overlap`.
     pub(crate) fn overlap(&self, other: &Mask) -> u64 {
         debug_assert_eq!(self.size(), other.size(), "overlap needs equal mask sizes");
         self.data
