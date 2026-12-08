@@ -55,6 +55,10 @@ print(v)
 ' "$1" "$2"
 }
 
+# Temp param files are named case_<n>.param.yaml: param_schema.sh prints the
+# file path, so a parameter name in the file name would satisfy the "names
+# the field" checks by itself.
+
 # param_edit <in> <out> <dotted.name> [<yaml value>]: copy a param file with
 # one parameter set to the value, or removed when no value is given. On
 # removal, parent maps left empty are removed too (rcl's YAML parser rejects
@@ -212,7 +216,7 @@ YAML
   local dir key f
   for dir in "${QOS_PORTS[@]}"; do
     for key in "${QOS_KEYS[@]}"; do
-      f="${BATS_TEST_TMPDIR}/no_${dir}_${key}.param.yaml"
+      f="${BATS_TEST_TMPDIR}/case_$((++CASE_N)).param.yaml"
       param_edit "${REPO_CONFIG}" "${f}" "qos.${dir}.${key}"
       schema_check "${f}"
       [ "${status}" -eq 1 ] || { echo "accepted without qos.${dir}.${key}"; return 1; }
@@ -225,7 +229,7 @@ YAML
   local dir key f
   for dir in "${QOS_PORTS[@]}"; do
     for key in reliability durability history; do
-      f="${BATS_TEST_TMPDIR}/bad_${dir}_${key}.param.yaml"
+      f="${BATS_TEST_TMPDIR}/case_$((++CASE_N)).param.yaml"
       param_edit "${REPO_CONFIG}" "${f}" "qos.${dir}.${key}" bogus
       schema_check "${f}"
       [ "${status}" -eq 1 ] || { echo "accepted qos.${dir}.${key}: bogus"; return 1; }
@@ -239,7 +243,7 @@ YAML
   for dir in "${QOS_PORTS[@]}"; do
     for v in 0 -1 2.5 '"ten"'; do
       n=$((n + 1))
-      f="${BATS_TEST_TMPDIR}/depth_${n}.param.yaml"
+      f="${BATS_TEST_TMPDIR}/case_$((++CASE_N)).param.yaml"
       param_edit "${REPO_CONFIG}" "${f}" "qos.${dir}.depth" "${v}"
       schema_check "${f}"
       [ "${status}" -eq 1 ] || { echo "accepted qos.${dir}.depth: ${v}"; return 1; }
@@ -253,7 +257,7 @@ YAML
   for dir in "${QOS_PORTS[@]}"; do
     for key in reliability durability; do
       v="$(param_get "${REPO_CONFIG}" "qos.${dir}.${key}")"
-      f="${BATS_TEST_TMPDIR}/alt_${dir}_${key}.param.yaml"
+      f="${BATS_TEST_TMPDIR}/case_$((++CASE_N)).param.yaml"
       param_edit "${REPO_CONFIG}" "${f}" "qos.${dir}.${key}" "$(flip "${v}")"
       schema_check "${f}"
       [ "${status}" -eq 0 ] || { echo "rejected qos.${dir}.${key}: $(flip "${v}")"; return 1; }
@@ -311,7 +315,7 @@ YAML
   params="$(repo_params)"
   for dir in "${QOS_PORTS[@]}"; do
     for key in "${QOS_KEYS[@]}"; do
-      f="${BATS_TEST_TMPDIR}/no_${dir}_${key}.param.yaml"
+      f="${BATS_TEST_TMPDIR}/case_$((++CASE_N)).param.yaml"
       param_edit "${params}" "${f}" "qos.${dir}.${key}"
       run timeout --signal=INT --kill-after=5 30 ros2 run mask_compare_ros mask_compare \
         --ros-args -r __ns:=/t --params-file "${f}"
