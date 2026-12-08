@@ -8,7 +8,7 @@
 //!
 //! The ready file is `<dir>/<name>`: `<dir>` is `$ROS_NODE_READY_DIR`, or
 //! [`DEFAULT_DIR`] when unset; `<name>` is the node's full name without the
-//! leading `/`, other `/` replaced by `.` (`/t/ros_node` -> `t.ros_node`).
+//! leading `/`, other `/` replaced by `.` (`/t/mask_compare` -> `t.mask_compare`).
 //! This is a runtime convention, not a ROS parameter. Content:
 //! `<pid> <starttime>`, the start time being field 22 of /proc/<pid>/stat,
 //! so a PID reused by another process does not look ready.
@@ -45,7 +45,7 @@ fn dir_from(env: Option<OsString>) -> PathBuf {
     }
 }
 
-/// File name for a node full name: `/t/ros_node` -> `t.ros_node`.
+/// File name for a node full name: `/t/mask_compare` -> `t.mask_compare`.
 /// `None` for an empty name.
 pub fn file_name(node_full_name: &str) -> Option<String> {
     let name = node_full_name.strip_prefix('/').unwrap_or(node_full_name);
@@ -187,8 +187,11 @@ mod tests {
 
     #[test]
     fn file_name_rule() {
-        assert_eq!(file_name("/t/ros_node").as_deref(), Some("t.ros_node"));
-        assert_eq!(file_name("/ros_node").as_deref(), Some("ros_node"));
+        assert_eq!(
+            file_name("/t/mask_compare").as_deref(),
+            Some("t.mask_compare")
+        );
+        assert_eq!(file_name("/mask_compare").as_deref(), Some("mask_compare"));
         assert_eq!(file_name("a/b/c").as_deref(), Some("a.b.c"));
         assert_eq!(file_name("/"), None);
         assert_eq!(file_name(""), None);

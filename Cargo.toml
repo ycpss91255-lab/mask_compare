@@ -16,7 +16,8 @@ rclrs = "0.8"
 # Signal handling for a normal exit (mask_compare_ros::shutdown); already in the
 # lock through rclrs.
 libc = "0.2"
-# The core logs through this facade; mask_compare_ros forwards it to ROS logging.
+# Logging facade of mask_compare_ros (forwarded to ROS logging); the core
+# does not log.
 log = { version = "0.4", features = ["std"] }
 # Generated interface crates of the sourced ROS install (vision_interfaces, ...).
 ros-env = "0.3"
