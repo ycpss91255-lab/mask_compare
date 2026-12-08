@@ -7,7 +7,7 @@
 pub struct Metrics {
     /// Centroid delta (`Comparison::centroid`).
     pub centroid: bool,
-    /// Boundary distance (`Comparison::boundary_distance`).
+    /// Boundary Hausdorff and gap (`Comparison::boundary`).
     pub boundary: bool,
     /// Non-overlap pixel count (`Comparison::non_overlap_pixels`).
     pub non_overlap: bool,

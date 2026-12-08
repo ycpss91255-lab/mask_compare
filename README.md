@@ -31,6 +31,7 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 - 每個物體的 mask 是 mono8，**任何非 0 值都算前景**（vision_interfaces 規定為 0／255）。
 - 沒選的量法，在輸出中以 vision_interfaces 文件規定的「未提供」值表示（浮點為 NaN，整數為 -1）。
 - `MaskComparison` 一則放一對還是多對：**定義待確認**（已上報）。
+- 輸出欄位名稱（中心點、`hausdorff`、`gap`、不重疊面積等）已在 [vision_interfaces#1](https://github.com/ycpss91255-lab/vision_interfaces/issues/1) 提案，待該 issue 定案；本文件用的是核心的欄位名稱。
 
 ### 失敗（FAILED）
 
@@ -47,7 +48,7 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 | 參數 | 意義 | 可選值 | 預設 |
 |---|---|---|---|
 | `metrics.centroid` | 中心點差距 | true／false | true |
-| `metrics.boundary` | 邊界差距 | true／false | true |
+| `metrics.boundary` | 邊界差距（`hausdorff` 與 `gap` 一起算） | true／false | true |
 | `metrics.non_overlap` | 不重疊面積 | true／false | true |
 | `pairing` | 任一邊有多個物體時的配對方式 | `all_pairs`、`best_confidence` | `all_pairs` |
 
@@ -56,7 +57,10 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 ### 量法
 
 - **中心點差距**：各物體前景 pixel 座標的平均值為中心點。輸出 A、B 兩個中心點，以及 `dx`、`dy`、`distance`。
-- **邊界差距**：**定義待確認**（已上報，Hausdorff 距離或最近間隙，或兩者都輸出）。邊界 pixel 的判定方式見下方「邊角案例」。
+- **邊界差距**：選了就同時輸出兩個量（D38）。距離以 pixel 中心計算，單位為 pixel；兩邊 mask 尺寸不同也能算。
+  - `hausdorff`：A、B 兩組**邊界 pixel** 之間的對稱 Hausdorff 距離，也就是「任一邊的邊界點到另一邊最近邊界點的距離」的最大值。反映形狀與位置整體差多少；只有兩組邊界完全相同時才是 0。
+  - `gap`：A、B **前景 pixel** 之間的最近距離，也就是兩物體最窄的間隙。兩物體有重疊（包括一個完全包住另一個）時為 0；左右或上下緊貼、沒有重疊時為 1；斜角相鄰時為 √2。
+  - 邊界 pixel 的判定方式見下方「邊角案例」。
 - **不重疊面積**：只在其中一個 mask 為前景的 pixel 數（A XOR B）。兩物體完全不重疊時，數值等於兩者面積相加。
 
 ### 配對方式
@@ -76,19 +80,23 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 | 情況 | 行為 |
 |---|---|
 | 空 mask（前景 pixel 數為 0，含 0×0 的 mask） | 不算物體，不參與配對，也不參與尺寸檢查。若一邊只剩空 mask，該邊視為沒有物體 → FAILED |
-| 物體碰到影像邊緣 | 影像外視為背景，所以貼著影像邊緣的前景 pixel 會算成邊界。物體被畫面切掉時，這條邊界是畫面造成的，不是物體真正的輪廓，邊界差距會受影響 |
-| mask 中有洞 | 洞視為背景，洞的周圍也算邊界，因此會影響邊界差距。中心點與面積只計前景 pixel |
-| 一個物體由多塊不相連的區域組成 | 仍視為**一個**物體：中心點是所有區域的平均，可能落在物體外面；每一塊的邊界都算 |
+| 物體碰到影像邊緣 | 影像外視為背景，所以貼著影像邊緣的前景 pixel 會算成邊界。物體被畫面切掉時，這條邊界是畫面造成的，不是物體真正的輪廓，`hausdorff` 會受影響（`gap` 用前景，不受影響） |
+| mask 中有洞 | 洞視為背景，洞的周圍也算邊界，因此會影響 `hausdorff`。另一個物體若整個位在洞裡，兩者沒有重疊，`gap` 是它到洞邊的距離（≥ 1），不是 0。中心點與面積只計前景 pixel |
+| 一個物體由多塊不相連的區域組成 | 仍視為**一個**物體：中心點是所有區域的平均，可能落在物體外面；每一塊的邊界都算進 `hausdorff`，`gap` 取最近的那一塊 |
 | 邊界 pixel 的判定 | 前景 pixel 的上下左右（4 鄰域）任一個是背景或在影像外，就是邊界。單一 pixel 或寬度只有 1 的線，整個物體都是邊界 |
-| 兩邊 mask 尺寸不同 | 選了不重疊面積 → FAILED，回報兩邊尺寸；沒選 → 正常輸出（中心點可跨尺寸比較） |
+| 兩邊 mask 尺寸不同 | 選了不重疊面積 → FAILED，回報兩邊尺寸；沒選 → 正常輸出（中心點與邊界差距都可跨尺寸比較，座標以各自影像的左上角為原點） |
 | mono8 資料長度不是寬×高 | 無法建立 mask，回報預期與實際的位元組數 |
 
 ## 狀態
 
 開發中：純 Rust 核心 crate `mask_compare_core`（`core/`）。ROS 2 外層等 [ros_node-rs](https://github.com/ycpss91255-lab/ros_node-rs) 範本完成後再加入。
 
-測試在 Docker 容器內執行：
+所有指令都在 Docker 容器內執行（開發用映像 `mask_compare-dev`，由 `docker/dev.Dockerfile` 建立，會自動先建置），主機只需要 `just` 與 `docker`：
 
 ```sh
-just test
+just test    # 單元測試（不需要 ROS）
+just lint    # cargo fmt --check 與 clippy（警告視為錯誤）
+just build   # 只建置開發用映像
 ```
+
+目前的邊界差距用暴力法計算（每一對物體為 O(|A|×|B|)），大型 mask 搭配 `all_pairs` 時可能較慢；之後可以換成距離轉換，不影響輸出。

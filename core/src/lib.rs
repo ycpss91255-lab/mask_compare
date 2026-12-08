@@ -4,6 +4,7 @@
 //! Conventions: x = column, y = row, origin top-left, pixel center at the
 //! integer index, y grows downward.
 
+mod boundary;
 mod compare;
 mod config;
 mod error;

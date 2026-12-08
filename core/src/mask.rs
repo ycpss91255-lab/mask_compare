@@ -39,10 +39,8 @@ impl Mask {
     /// Build a mask from mono8 data (`width * height` bytes, row-major).
     /// Any nonzero byte = foreground (vision_interfaces Instance.mask is mono8 0/255).
     pub fn from_mono8(width: u32, height: u32, data: &[u8]) -> Result<Mask, MaskError> {
-        // Checked: w*h may not fit in usize (32-bit targets); then no slice can match.
-        let expected = (width as usize)
-            .checked_mul(height as usize)
-            .unwrap_or(usize::MAX);
+        // Saturating: w*h may not fit in usize (32-bit targets); then no slice can match.
+        let expected = (width as usize).saturating_mul(height as usize);
         if data.len() != expected {
             return Err(MaskError::DataLength {
                 expected,
@@ -81,7 +79,7 @@ impl Mask {
             .map(move |(i, _)| ((i % w) as u64, (i / w) as u64))
     }
 
-    /// `(x, y)` of every foreground pixel, in row-major order.
+    /// `foreground()` collected.
     pub(crate) fn foreground_points(&self) -> Vec<(u64, u64)> {
         self.foreground().collect()
     }

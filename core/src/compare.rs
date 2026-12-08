@@ -1,5 +1,6 @@
 //! Inputs, results and the `compare` entry point.
 
+use crate::boundary::boundary_distance;
 use crate::{CompareConfig, CompareError, Mask, Metrics, Pairing, Side};
 
 /// One detected object.
@@ -43,9 +44,11 @@ pub struct CentroidDelta {
 /// Boundary comparison; both measures are computed together.
 #[derive(Debug, Clone, PartialEq)]
 pub struct BoundaryDistance {
-    /// Symmetric Hausdorff distance between the two boundary pixel sets.
+    /// Symmetric Hausdorff distance (pixels) between the two boundary pixel
+    /// sets; 0 iff the boundary sets are identical.
     pub hausdorff: f64,
-    /// Min distance between any A and any B foreground pixel; 0 iff overlap.
+    /// Min distance (pixels) between any A and any B foreground pixel: 0 iff
+    /// the objects overlap (so also when nested), 1 when side by side.
     pub gap: f64,
 }
 
@@ -173,38 +176,4 @@ fn centroid_delta(a: &Mask, b: &Mask) -> CentroidDelta {
         dy,
         distance: dx.hypot(dy),
     }
-}
-
-/// Needs no common mask size. Brute force O(n * m).
-fn boundary_distance(a: &Mask, b: &Mask) -> BoundaryDistance {
-    let (ba, bb) = (a.boundary_points(), b.boundary_points());
-    let hausdorff_sq = directed_hausdorff_sq(&ba, &bb).max(directed_hausdorff_sq(&bb, &ba));
-    let gap_sq = min_dist_sq(&a.foreground_points(), &b.foreground_points());
-    BoundaryDistance {
-        hausdorff: (hausdorff_sq as f64).sqrt(),
-        gap: (gap_sq as f64).sqrt(),
-    }
-}
-
-/// Squared Euclidean distance between pixel centers (exact in integers).
-fn dist_sq(p: (u64, u64), q: (u64, u64)) -> u64 {
-    let (dx, dy) = (p.0.abs_diff(q.0), p.1.abs_diff(q.1));
-    dx * dx + dy * dy
-}
-
-/// Min squared distance from `p` to any point of `set` (non-empty).
-fn nearest_sq(p: (u64, u64), set: &[(u64, u64)]) -> u64 {
-    set.iter().map(|&q| dist_sq(p, q)).min().unwrap_or(u64::MAX)
-}
-
-/// max over `from` of the nearest squared distance into `to`.
-fn directed_hausdorff_sq(from: &[(u64, u64)], to: &[(u64, u64)]) -> u64 {
-    from.iter().map(|&p| nearest_sq(p, to)).max().unwrap_or(0)
-}
-
-fn min_dist_sq(a: &[(u64, u64)], b: &[(u64, u64)]) -> u64 {
-    a.iter()
-        .map(|&p| nearest_sq(p, b))
-        .min()
-        .unwrap_or(u64::MAX)
 }
