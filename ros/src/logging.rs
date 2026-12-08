@@ -3,7 +3,7 @@
 //! install the forwarder once, right after the node is created:
 //!
 //! ```ignore
-//! node_ros::logging::install(&node)?;
+//! mask_compare_ros::logging::install(&node)?;
 //! ```
 //!
 //! Level mapping: trace/debug -> DEBUG, info -> INFO, warn -> WARN,

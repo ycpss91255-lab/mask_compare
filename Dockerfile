@@ -449,7 +449,7 @@ COPY ros/Cargo.toml /tmp/cargo-fetch/ros/
 # target needs an empty stub here: when you add a bin / example / bench
 # target to a crate, add its stub file to the touch list below.
 RUN mkdir -p /tmp/cargo-fetch/core/src /tmp/cargo-fetch/ros/src/bin && \
-    touch /tmp/cargo-fetch/core/src/lib.rs /tmp/cargo-fetch/ros/src/lib.rs \
+    touch /tmp/cargo-fetch/core/src/lib.rs /tmp/cargo-fetch/ros/src/lib.rs /tmp/cargo-fetch/ros/src/main.rs \
           /tmp/cargo-fetch/ros/src/bin/node_ready.rs && \
     cargo fetch --locked --manifest-path /tmp/cargo-fetch/Cargo.toml && \
     rm -rf /tmp/cargo-fetch && \

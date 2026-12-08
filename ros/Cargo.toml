@@ -1,5 +1,5 @@
 [package]
-name = "node_ros"
+name = "mask_compare_ros"
 description = "ROS 2 adapter: wraps mask_compare_core with rclrs."
 version.workspace = true
 edition.workspace = true
@@ -14,16 +14,21 @@ mask_compare_core.workspace = true
 rclrs.workspace = true
 ros-env.workspace = true
 
-# Health check `node_ready <node full name>` (node_ros::ready).
+# The node mask_compare (`ros2 run mask_compare_ros mask_compare`).
+[[bin]]
+name = "mask_compare"
+path = "src/main.rs"
+
+# Health check `node_ready <node full name>` (mask_compare_ros::ready).
 [[bin]]
 name = "node_ready"
 path = "src/bin/node_ready.rs"
 
 # cargo ament-build copies these directories to
-# share/node_ros/{config,schema,launch}. config/ at the repo root also holds
-# base's component directories, so it is not installed as a whole:
+# share/mask_compare_ros/{config,schema,launch}. config/ at the repo root
+# also holds base's component directories, so it is not installed as a whole:
 # share/config/ holds one symlink per top-level config/*.param.yaml (the
 # copy follows them), and the 07 spec fails when one is missing. A file
-# entry would land in share/node_ros/ itself, not in config/.
+# entry would land in share/mask_compare_ros/ itself, not in config/.
 [package.metadata.ros]
 install_to_share = ["share/config", "../schema", "../launch"]
