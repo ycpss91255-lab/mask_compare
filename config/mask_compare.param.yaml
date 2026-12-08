@@ -1,0 +1,29 @@
+# Repo default parameters of mask_compare: every default lives here, not in
+# code.
+/**:
+  ros__parameters:
+    topics:
+      input:
+        target: ~/input/target
+        reference: ~/input/reference
+      output:
+        result: ~/output/result
+    # Between processing stages: reliable, volatile, keep last.
+    qos:
+      input:
+        target:
+          reliability: reliable
+          durability: volatile
+          history: keep_last
+          depth: 10
+        reference:
+          reliability: reliable
+          durability: volatile
+          history: keep_last
+          depth: 10
+      output:
+        result:
+          reliability: reliable
+          durability: volatile
+          history: keep_last
+          depth: 10

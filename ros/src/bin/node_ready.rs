@@ -6,7 +6,7 @@
 
 use std::process::ExitCode;
 
-use node_ros::ready;
+use mask_compare_ros::ready;
 
 const USAGE: &str = "usage: node_ready <node full name>   (e.g. node_ready /vision/seggpt_rs)
 Exit 0 when the node is ready, 1 when not, 2 on a usage error.
