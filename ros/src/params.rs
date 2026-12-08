@@ -149,8 +149,13 @@ mod tests {
     #[test]
     fn node_name_prefix_is_passed_on_unchanged() {
         assert_eq!(
-            rules(&["node", "--ros-args", "-p", "ros_node:processing.prefix:=X"]),
-            ["ros_node:processing.prefix:=X"]
+            rules(&[
+                "node",
+                "--ros-args",
+                "-p",
+                "mask_compare:pairing:=all_pairs"
+            ]),
+            ["mask_compare:pairing:=all_pairs"]
         );
     }
 
