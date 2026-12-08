@@ -62,12 +62,36 @@ pub struct Comparison {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompareError {
     /// No object (after dropping 0-pixel instances) on `side`.
-    NoObjects { side: Side },
+    NoObjects { side: Side, labels: Vec<String> },
     /// A and B masks differ in `(width, height)`.
     SizeMismatch { a: (u32, u32), b: (u32, u32) },
     /// All `Metrics` flags are false.
     NoMetricSelected,
 }
+
+impl std::fmt::Display for CompareError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            CompareError::NoObjects { side, labels } => {
+                let side = match side {
+                    Side::A => "side A",
+                    Side::B => "side B",
+                    Side::Both => "both sides",
+                };
+                let labels: Vec<String> = labels.iter().map(|l| format!("{l:?}")).collect();
+                write!(f, "no object on {side} (label {})", labels.join(", "))
+            }
+            CompareError::SizeMismatch { a, b } => write!(
+                f,
+                "mask size mismatch: A is {}x{}, B is {}x{} (width x height)",
+                a.0, a.1, b.0, b.1
+            ),
+            CompareError::NoMetricSelected => write!(f, "no metric selected"),
+        }
+    }
+}
+
+impl std::error::Error for CompareError {}
 
 /// Compare the objects of `a` and `b` as configured by `cfg`.
 ///
@@ -81,16 +105,70 @@ pub fn compare(
     if !cfg.metrics.any() {
         return Err(CompareError::NoMetricSelected);
     }
-    if cfg.pairing != Pairing::AllPairs {
-        todo!("BestConfidence: driven by a later test")
+    let objs_a: Vec<&Instance> = objects(a);
+    let objs_b: Vec<&Instance> = objects(b);
+    match (objs_a.is_empty(), objs_b.is_empty()) {
+        (true, true) => return Err(no_objects(Side::Both, &[a, b])),
+        (true, false) => return Err(no_objects(Side::A, &[a])),
+        (false, true) => return Err(no_objects(Side::B, &[b])),
+        (false, false) => {}
     }
-    let mut out = Vec::new();
-    for ia in &a.instances {
-        for ib in &b.instances {
-            out.push(compare_pair(ia, ib, &cfg.metrics));
+    if cfg.metrics.non_overlap {
+        for ia in &objs_a {
+            for ib in &objs_b {
+                if ia.mask.size() != ib.mask.size() {
+                    return Err(CompareError::SizeMismatch {
+                        a: ia.mask.size(),
+                        b: ib.mask.size(),
+                    });
+                }
+            }
         }
     }
+    let out = match cfg.pairing {
+        Pairing::AllPairs => objs_a
+            .iter()
+            .flat_map(|ia| objs_b.iter().map(|ib| compare_pair(ia, ib, &cfg.metrics)))
+            .collect(),
+        Pairing::BestConfidence => vec![compare_pair(
+            best_confidence(&objs_a),
+            best_confidence(&objs_b),
+            &cfg.metrics,
+        )],
+    };
     Ok(out)
+}
+
+/// Instances with at least one foreground pixel (0-pixel instances are not objects).
+fn objects(set: &MaskSet) -> Vec<&Instance> {
+    set.instances
+        .iter()
+        .filter(|i| i.mask.pixel_count() > 0)
+        .collect()
+}
+
+fn no_objects(side: Side, sets: &[&MaskSet]) -> CompareError {
+    CompareError::NoObjects {
+        side,
+        labels: sets.iter().map(|s| s.label.clone()).collect(),
+    }
+}
+
+/// Highest confidence; NaN ranks lowest; ties -> first in input order.
+/// `objs` must be non-empty.
+fn best_confidence<'a>(objs: &[&'a Instance]) -> &'a Instance {
+    let mut best = objs[0];
+    for &i in &objs[1..] {
+        let better = if best.confidence.is_nan() {
+            !i.confidence.is_nan()
+        } else {
+            i.confidence > best.confidence
+        };
+        if better {
+            best = i;
+        }
+    }
+    best
 }
 
 fn compare_pair(a: &Instance, b: &Instance, metrics: &Metrics) -> Comparison {

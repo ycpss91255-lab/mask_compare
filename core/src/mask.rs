@@ -22,13 +22,32 @@ pub enum MaskError {
     DataLength { expected: usize, actual: usize },
 }
 
+impl std::fmt::Display for MaskError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            MaskError::DataLength { expected, actual } => write!(
+                f,
+                "mono8 mask data has {actual} bytes, expected {expected} (width * height)"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for MaskError {}
+
 impl Mask {
     /// Build a mask from mono8 data (`width * height` bytes, row-major).
     /// Any nonzero byte = foreground (vision_interfaces Instance.mask is mono8 0/255).
     pub fn from_mono8(width: u32, height: u32, data: &[u8]) -> Result<Mask, MaskError> {
-        // u64 product cannot overflow for two u32 values.
-        if data.len() as u64 != u64::from(width) * u64::from(height) {
-            todo!("DataLength error path: driven by a later test")
+        // Checked: w*h may not fit in usize (32-bit targets); then no slice can match.
+        let expected = (width as usize)
+            .checked_mul(height as usize)
+            .unwrap_or(usize::MAX);
+        if data.len() != expected {
+            return Err(MaskError::DataLength {
+                expected,
+                actual: data.len(),
+            });
         }
         Ok(Mask {
             width,
