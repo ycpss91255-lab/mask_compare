@@ -102,7 +102,11 @@ fn all_pairs_count_and_order() {
     let a = set("A", vec![inst(1, 0.5, obj(0)), inst(2, 0.5, obj(2))]);
     let b = set(
         "B",
-        vec![inst(10, 0.5, obj(4)), inst(11, 0.5, obj(6)), inst(12, 0.5, obj(8))],
+        vec![
+            inst(10, 0.5, obj(4)),
+            inst(11, 0.5, obj(6)),
+            inst(12, 0.5, obj(8)),
+        ],
     );
     let out = compare(&a, &b, &cfg(Pairing::AllPairs)).expect("objects on both sides");
     assert_eq!(
@@ -115,7 +119,10 @@ fn all_pairs_count_and_order() {
 /// A {1} x B {11, 12} -> (1,11), (1,12).
 #[test]
 fn all_pairs_skips_zero_pixel_instances() {
-    let a = set("A", vec![inst(1, 0.5, obj(0)), inst(2, 0.5, empty_mask(W, H))]);
+    let a = set(
+        "A",
+        vec![inst(1, 0.5, obj(0)), inst(2, 0.5, empty_mask(W, H))],
+    );
     let b = set(
         "B",
         vec![
@@ -141,7 +148,11 @@ fn best(a: &MaskSet, b: &MaskSet) -> (u32, u32) {
 fn best_confidence_picks_highest_each_side() {
     let a = set(
         "A",
-        vec![inst(10, 0.2, obj(0)), inst(11, 0.9, obj(2)), inst(12, 0.5, obj(4))],
+        vec![
+            inst(10, 0.2, obj(0)),
+            inst(11, 0.9, obj(2)),
+            inst(12, 0.5, obj(4)),
+        ],
     );
     let b = set("B", vec![inst(20, 0.7, obj(6)), inst(21, 0.3, obj(8))]);
     assert_eq!(best(&a, &b), (11, 20));
@@ -154,7 +165,11 @@ fn best_confidence_tie_takes_first() {
     let a = set("A", vec![inst(10, 0.8, obj(0)), inst(11, 0.8, obj(2))]);
     let b = set(
         "B",
-        vec![inst(20, 0.4, obj(4)), inst(21, 0.6, obj(6)), inst(22, 0.6, obj(8))],
+        vec![
+            inst(20, 0.4, obj(4)),
+            inst(21, 0.6, obj(6)),
+            inst(22, 0.6, obj(8)),
+        ],
     );
     assert_eq!(best(&a, &b), (10, 21));
 }
@@ -172,7 +187,10 @@ fn best_confidence_nan_ranks_lowest() {
 /// A: 10@NaN, 11@NaN -> 10.  B: 20@0.5 -> 20.
 #[test]
 fn best_confidence_all_nan_takes_first() {
-    let a = set("A", vec![inst(10, f32::NAN, obj(0)), inst(11, f32::NAN, obj(2))]);
+    let a = set(
+        "A",
+        vec![inst(10, f32::NAN, obj(0)), inst(11, f32::NAN, obj(2))],
+    );
     let b = set("B", vec![inst(20, 0.5, obj(4))]);
     assert_eq!(best(&a, &b), (10, 20));
 }
@@ -232,7 +250,10 @@ fn both_without_instances_fails_on_both() {
 fn a_with_only_zero_pixel_instances_fails_on_side_a() {
     let a = set(
         "cup",
-        vec![inst(1, 0.9, empty_mask(W, H)), inst(2, 0.8, empty_mask(W, H))],
+        vec![
+            inst(1, 0.9, empty_mask(W, H)),
+            inst(2, 0.8, empty_mask(W, H)),
+        ],
     );
     let b = set("bottle", vec![inst(3, 0.5, obj(0))]);
     assert_eq!(no_objects(&a, &b), no_obj(Side::A, &["cup"]));
@@ -278,7 +299,10 @@ fn no_objects_display_names_side_and_label() {
     let b = set("bottle", vec![]);
     let msg = no_objects(&a, &b).to_string();
     assert!(has_word(&msg, "B"), "{msg:?} should name side B");
-    assert!(msg.contains("bottle"), "{msg:?} should name label \"bottle\"");
+    assert!(
+        msg.contains("bottle"),
+        "{msg:?} should name label \"bottle\""
+    );
 
     // Both empty -> "both", both labels.
     let a = set("cup", vec![]);
@@ -323,11 +347,23 @@ fn centroid_only_works_across_mask_sizes() {
     assert_eq!(ids(&out), vec![(1, 2)]);
     let d = out[0].centroid.as_ref().expect("centroid selected -> Some");
     let eps = 1e-9;
-    assert!((d.a.x - 14.5).abs() < eps && (d.a.y - 24.5).abs() < eps, "a = {:?}", d.a);
-    assert!((d.b.x - 1.5).abs() < eps && (d.b.y - 0.5).abs() < eps, "b = {:?}", d.b);
+    assert!(
+        (d.a.x - 14.5).abs() < eps && (d.a.y - 24.5).abs() < eps,
+        "a = {:?}",
+        d.a
+    );
+    assert!(
+        (d.b.x - 1.5).abs() < eps && (d.b.y - 0.5).abs() < eps,
+        "b = {:?}",
+        d.b
+    );
     assert!((d.dx - -13.0).abs() < eps, "dx = {}", d.dx);
     assert!((d.dy - -24.0).abs() < eps, "dy = {}", d.dy);
-    assert!((d.distance - 745f64.sqrt()).abs() < eps, "distance = {}", d.distance);
+    assert!(
+        (d.distance - 745f64.sqrt()).abs() < eps,
+        "distance = {}",
+        d.distance
+    );
     assert_eq!(out[0].non_overlap_pixels, None);
 }
 
@@ -368,7 +404,14 @@ fn no_objects_checked_before_size_mismatch() {
 /// A 0x0 mask is valid but has no object -> NoObjects (not SizeMismatch).
 #[test]
 fn zero_by_zero_mask_is_no_object() {
-    let a = set("A", vec![inst(1, 0.9, Mask::from_mono8(0, 0, &[]).expect("0x0 is valid"))]);
+    let a = set(
+        "A",
+        vec![inst(
+            1,
+            0.9,
+            Mask::from_mono8(0, 0, &[]).expect("0x0 is valid"),
+        )],
+    );
     let b = set("B", vec![inst(2, 0.5, obj(0))]);
     assert_eq!(
         compare(&a, &b, &cfg(Pairing::AllPairs)).expect_err("no object on A"),

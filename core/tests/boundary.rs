@@ -14,8 +14,7 @@
 //! own boundary.
 
 use mask_compare_core::{
-    compare, BoundaryDistance, CompareConfig, Comparison, Instance, Mask, MaskSet, Metrics,
-    Pairing,
+    compare, BoundaryDistance, CompareConfig, Comparison, Instance, Mask, MaskSet, Metrics, Pairing,
 };
 
 const EPS: f64 = 1e-9;
@@ -66,7 +65,11 @@ fn boundary_only() -> CompareConfig {
 fn single(a: Mask, b: Mask) -> Comparison {
     let out = compare(&one("A", 1, a), &one("B", 2, b), &boundary_only())
         .expect("objects on both sides, boundary works across sizes");
-    assert_eq!(out.len(), 1, "one object per side -> exactly one comparison");
+    assert_eq!(
+        out.len(),
+        1,
+        "one object per side -> exactly one comparison"
+    );
     out.into_iter().next().unwrap()
 }
 
@@ -81,7 +84,12 @@ fn assert_bd(d: &BoundaryDistance, hausdorff: f64, gap: f64) {
         d.hausdorff,
         hausdorff
     );
-    assert!((d.gap - gap).abs() < EPS, "gap: got {}, want {}", d.gap, gap);
+    assert!(
+        (d.gap - gap).abs() < EPS,
+        "gap: got {}, want {}",
+        d.gap,
+        gap
+    );
 }
 
 // ---- known answers ----------------------------------------------------------
@@ -188,7 +196,11 @@ fn only_boundary_selected() {
     assert_eq!(c.b_id, 2);
     assert_eq!(c.centroid, None);
     assert_eq!(c.non_overlap_pixels, None);
-    assert_bd(c.boundary.as_ref().expect("boundary selected -> Some"), 5.0, 3.0);
+    assert_bd(
+        c.boundary.as_ref().expect("boundary selected -> Some"),
+        5.0,
+        3.0,
+    );
 }
 
 /// Only boundary, different mask sizes -> Ok (no SizeMismatch).

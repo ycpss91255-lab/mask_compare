@@ -50,7 +50,11 @@ fn cfg(centroid: bool, boundary: bool, non_overlap: bool) -> CompareConfig {
 
 fn single(a: &MaskSet, b: &MaskSet, cfg: &CompareConfig) -> Comparison {
     let out: Vec<Comparison> = compare(a, b, cfg).expect("two non-empty same-size masks");
-    assert_eq!(out.len(), 1, "one object per side -> exactly one comparison");
+    assert_eq!(
+        out.len(),
+        1,
+        "one object per side -> exactly one comparison"
+    );
     out.into_iter().next().unwrap()
 }
 

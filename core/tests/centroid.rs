@@ -25,6 +25,7 @@ fn rect_mono8(width: u32, height: u32, x0: u32, x1: u32, y0: u32, y1: u32) -> Ve
     data
 }
 
+#[allow(clippy::too_many_arguments)] // test helper: label, id, image size, rectangle bounds
 fn rect_set(label: &str, id: u32, w: u32, h: u32, x0: u32, x1: u32, y0: u32, y1: u32) -> MaskSet {
     let mask = Mask::from_mono8(w, h, &rect_mono8(w, h, x0, x1, y0, y1)).expect("valid mono8 data");
     MaskSet {
@@ -51,7 +52,11 @@ fn centroid_only() -> CompareConfig {
 fn single(a: &MaskSet, b: &MaskSet) -> Comparison {
     let out: Vec<Comparison> =
         compare(a, b, &centroid_only()).expect("two non-empty same-size masks");
-    assert_eq!(out.len(), 1, "one object per side -> exactly one comparison");
+    assert_eq!(
+        out.len(),
+        1,
+        "one object per side -> exactly one comparison"
+    );
     out.into_iter().next().unwrap()
 }
 
@@ -86,7 +91,10 @@ fn two_known_rectangles_give_exact_centroid_delta() {
     let c = single(&a, &b);
     assert_eq!(c.a_id, 1);
     assert_eq!(c.b_id, 2);
-    let d = c.centroid.as_ref().expect("centroid metric selected -> Some");
+    let d = c
+        .centroid
+        .as_ref()
+        .expect("centroid metric selected -> Some");
     assert_delta(d, (14.5, 24.5), (44.5, 64.5), 30.0, 40.0, 50.0);
 }
 
@@ -103,7 +111,10 @@ fn non_integer_centroid() {
     let c = single(&a, &b);
     assert_eq!(c.a_id, 7);
     assert_eq!(c.b_id, 11);
-    let d = c.centroid.as_ref().expect("centroid metric selected -> Some");
+    let d = c
+        .centroid
+        .as_ref()
+        .expect("centroid metric selected -> Some");
     assert_delta(d, (1.0, 0.5), (4.0, 4.0), 3.0, 3.5, 21.25_f64.sqrt());
 }
 
@@ -120,6 +131,9 @@ fn negative_dx_dy() {
     let c = single(&a, &b);
     assert_eq!(c.a_id, 3);
     assert_eq!(c.b_id, 4);
-    let d = c.centroid.as_ref().expect("centroid metric selected -> Some");
+    let d = c
+        .centroid
+        .as_ref()
+        .expect("centroid metric selected -> Some");
     assert_delta(d, (54.5, 74.5), (2.0, 4.5), -52.5, -70.0, 87.5);
 }
