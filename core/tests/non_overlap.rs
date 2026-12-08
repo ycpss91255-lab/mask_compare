@@ -107,7 +107,7 @@ fn one_contains_the_other() {
 
 // ---- metric selection ---------------------------------------------------
 
-/// Only non_overlap selected -> centroid and boundary_distance are None.
+/// Only non_overlap selected -> centroid and boundary are None.
 /// (Same masks as `partially_overlapping_rectangles`: 24.)
 #[test]
 fn only_non_overlap_selected() {
@@ -118,10 +118,10 @@ fn only_non_overlap_selected() {
     assert_eq!(c.b_id, 2);
     assert_eq!(c.non_overlap_pixels, Some(24));
     assert_eq!(c.centroid, None);
-    assert_eq!(c.boundary_distance, None);
+    assert_eq!(c.boundary, None);
 }
 
-/// Only centroid selected -> non_overlap_pixels (and boundary_distance) are None.
+/// Only centroid selected -> non_overlap_pixels (and boundary) are None.
 /// A centroid (1.5, 1.5), B centroid (3.5, 3.5) -> centroid is Some.
 #[test]
 fn only_centroid_selected() {
@@ -130,7 +130,7 @@ fn only_centroid_selected() {
     let c = single(&a, &b, &cfg(true, false, false));
     assert!(c.centroid.is_some(), "centroid selected -> Some");
     assert_eq!(c.non_overlap_pixels, None);
-    assert_eq!(c.boundary_distance, None);
+    assert_eq!(c.boundary, None);
 }
 
 /// All three metrics off -> Err(NoMetricSelected).
