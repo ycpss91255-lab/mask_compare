@@ -80,4 +80,13 @@ impl Mask {
             y: sy as f64 / n,
         }
     }
+
+    /// Pixels foreground in exactly one of the two masks (|A XOR B|).
+    pub(crate) fn non_overlap(&self, other: &Mask) -> u64 {
+        self.data
+            .iter()
+            .zip(&other.data)
+            .filter(|(a, b)| a != b)
+            .count() as u64
+    }
 }

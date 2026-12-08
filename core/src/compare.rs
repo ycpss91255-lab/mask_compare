@@ -75,6 +75,10 @@ pub fn compare(
     b: &MaskSet,
     cfg: &CompareConfig,
 ) -> Result<Vec<Comparison>, CompareError> {
+    let m = &cfg.metrics;
+    if !(m.centroid || m.boundary || m.non_overlap) {
+        return Err(CompareError::NoMetricSelected);
+    }
     if cfg.pairing != Pairing::AllPairs {
         todo!("BestConfidence: driven by a later test")
     }
@@ -88,15 +92,15 @@ pub fn compare(
 }
 
 fn compare_pair(a: &Instance, b: &Instance, metrics: &Metrics) -> Comparison {
-    if metrics.boundary || metrics.non_overlap {
-        todo!("boundary / non_overlap: driven by later tests")
+    if metrics.boundary {
+        todo!("boundary: driven by a later test")
     }
     Comparison {
         a_id: a.id,
         b_id: b.id,
         centroid: metrics.centroid.then(|| centroid_delta(&a.mask, &b.mask)),
         boundary_distance: None,
-        non_overlap_pixels: None,
+        non_overlap_pixels: metrics.non_overlap.then(|| a.mask.non_overlap(&b.mask)),
     }
 }
 
