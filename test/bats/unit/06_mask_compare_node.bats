@@ -52,6 +52,10 @@ print(v)
 ' "$1" "$2"
 }
 
+# Temp param files are named case_<n>.param.yaml: param_schema.sh prints the
+# file path, so a parameter name in the file name would satisfy the "names
+# the field" checks by itself.
+
 # param_drop <in> <out> <dotted.name>: copy a param file without one
 # parameter; parent maps left empty are removed too (rcl's YAML parser
 # rejects an empty map).
@@ -183,7 +187,7 @@ for n in walk(yaml.safe_load(open(sys.argv[1]))["/**"]["ros__parameters"], ""):
   local params p f
   params="$(repo_params)"
   for p in "${TOPIC_PARAMS[@]}"; do
-    f="${BATS_TEST_TMPDIR}/no_${p}.param.yaml"
+    f="${BATS_TEST_TMPDIR}/case_$((++CASE_N)).param.yaml"
     param_drop "${params}" "${f}" "${p}"
     run timeout --signal=INT --kill-after=5 30 ros2 run mask_compare_ros mask_compare \
       --ros-args -r __ns:=/t --params-file "${f}"
@@ -226,7 +230,7 @@ for n in walk(yaml.safe_load(open(sys.argv[1]))["/**"]["ros__parameters"], ""):
   [ -f "${REPO_CONFIG}" ] || { echo "missing config/mask_compare.param.yaml"; false; }
   local p f
   for p in "${TOPIC_PARAMS[@]}"; do
-    f="${BATS_TEST_TMPDIR}/no_${p}.param.yaml"
+    f="${BATS_TEST_TMPDIR}/case_$((++CASE_N)).param.yaml"
     param_drop "${REPO_CONFIG}" "${f}" "${p}"
     run "${RS_SRC}/script/lint/param_schema.sh" "${f}" "${SCHEMA}"
     echo "without ${p}: exit=${status}"
