@@ -1,17 +1,17 @@
 #!/usr/bin/env bats
-# Issue #1, second slice, step 4: readiness and health check (Q6 decision
-# on ros_node-rs#1; doc/node-spec.md, "就緒與健康檢查").
+# Readiness and health check of the node mask_compare (doc/node-spec.md,
+# "就緒與健康檢查"); mask_compare #1, ROS layer, cycle 1.
 #
-#   - node_ros::ready: at start the node deletes its old ready file; once
+#   - mask_compare_ros::ready: at start the node deletes its old ready file; once
 #     initialisation (parameters, endpoints, core) is done it writes the
 #     ready file with its PID; on a normal exit it deletes it.
 #   - Ready file: <dir>/<node full name without the leading /, other /
-#     replaced by .>, e.g. /t/ros_node -> t.ros_node. Content: the PID
+#     replaced by .>, e.g. /t/mask_compare -> t.mask_compare. Content: the PID
 #     and the process start time (field 22 of /proc/<pid>/stat), separated
 #     by a space, e.g. "1234 567890" (a reused PID must not look ready). <dir> is
 #     $ROS_NODE_READY_DIR, or /tmp/ros_node_ready when unset (a runtime
 #     convention, not a ROS parameter).
-#   - Check command: bin target node_ready of node_ros,
+#   - Check command: bin target node_ready of mask_compare_ros,
 #     `node_ready <node full name>`: 0 when the ready file exists, its PID
 #     is alive and that process's start time matches; non-zero otherwise
 #     (including the old PID-only format); 2 and a usage text without
@@ -19,22 +19,19 @@
 #
 # Every command runs under a timeout. Node helpers: node_helper.bash.
 
-READY_NAME=t.ros_node
+READY_NAME=t.mask_compare
 
 setup_file() {
-  # paused in mask_compare #1 step 0: the example node ros_node was removed; cycle 1 retargets this file to the mask_compare node.
-  return 0
   load test_helper
   load node_helper
   rs_node_build_once
 }
 
 setup() {
-  skip "paused in mask_compare #1 step 0: the example node ros_node was removed; cycle 1 retargets this file to the mask_compare node"
   load test_helper
   load node_helper
   node_setup 210
-  READY_BIN="${NODE_WS}/install/node_ros/lib/node_ros/node_ready"
+  READY_BIN="${NODE_WS}/install/mask_compare_ros/lib/mask_compare_ros/node_ready"
   export ROS_NODE_READY_DIR="${BATS_TEST_TMPDIR}/ready"
   mkdir -p "${ROS_NODE_READY_DIR}"
   READY_FILE="${ROS_NODE_READY_DIR}/${READY_NAME}"
@@ -42,8 +39,6 @@ setup() {
 }
 
 teardown() {
-  # Paused (see setup): setup skipped before loading the helpers.
-  declare -F node_teardown >/dev/null || return 0
   [[ -z "${SLEEP_PID}" ]] || kill -KILL "${SLEEP_PID}" 2>/dev/null || true
   node_teardown
 }
@@ -73,12 +68,12 @@ start_sleep() {
   SLEEP_PID=$!
 }
 
-# PID of the running ros_node process (not ros2 run / ros2 launch).
+# PID of the running mask_compare process (not ros2 run / ros2 launch).
 node_proc_pid() {
-  pgrep -f -- '/lib/node_ros/ros_node( |$)' | head -n 1
+  pgrep -f -- '/lib/mask_compare_ros/mask_compare( |$)' | head -n 1
 }
 
-# wait_ready: poll node_ready /t/ros_node until it returns 0 (~30 s).
+# wait_ready: poll node_ready /t/mask_compare until it returns 0 (~30 s).
 wait_ready() {
   for _ in $(seq 1 30); do
     if ! alive "${NODE_PID}"; then
@@ -86,10 +81,10 @@ wait_ready() {
       dump_node_log
       return 1
     fi
-    timeout --kill-after=5 10 "${READY_BIN}" /t/ros_node >/dev/null 2>&1 && return 0
+    timeout --kill-after=5 10 "${READY_BIN}" /t/mask_compare >/dev/null 2>&1 && return 0
     sleep 1
   done
-  echo "node_ready /t/ros_node did not return 0 within 30 s"
+  echo "node_ready /t/mask_compare did not return 0 within 30 s"
   ls -la "${ROS_NODE_READY_DIR}"
   dump_node_log
   return 1
@@ -114,7 +109,7 @@ wait_gone() {
   return 1
 }
 
-# A param file without processing.prefix (initialisation fails when the
+# A param file without topics.output.result (initialisation fails when the
 # node declares it). A parent map left empty is removed too: rcl's YAML
 # parser rejects an empty map, which would fail argument parsing before
 # the node is created.
@@ -123,16 +118,16 @@ partial_params() {
   python3 -c '
 import sys, yaml
 d = yaml.safe_load(open(sys.argv[1]))
-params = d["/**"]["ros__parameters"]
-del params["processing"]["prefix"]
-if not params["processing"]:
-    del params["processing"]
+topics = d["/**"]["ros__parameters"]["topics"]
+del topics["output"]["result"]
+if not topics["output"]:
+    del topics["output"]
 yaml.safe_dump(d, open(sys.argv[2], "w"))
 ' "$(repo_params)" "${out}"
   echo "${out}"
 }
 
-@test "node_ready is the bin target node_ready, installed in lib/node_ros" {
+@test "node_ready is the bin target node_ready, installed in lib/mask_compare_ros" {
   require_ready_bin
 }
 
@@ -143,9 +138,9 @@ yaml.safe_dump(d, open(sys.argv[2], "w"))
   grep -qiE 'usage|用法' <<<"${output}"
 }
 
-@test "node not started: node_ready /t/ros_node is non-zero" {
+@test "node not started: node_ready /t/mask_compare is non-zero" {
   require_ready_bin
-  ready_check /t/ros_node
+  ready_check /t/mask_compare
   [ "${status}" -ne 0 ]
   [ "${status}" -ne 124 ] && [ "${status}" -ne 137 ] || { echo "node_ready timed out"; false; }
 }
@@ -159,11 +154,11 @@ yaml.safe_dump(d, open(sys.argv[2], "w"))
   [ -n "${pid}" ]
   start="$(proc_starttime "${pid}")"
   content="$(cat "${READY_FILE}")"
-  echo "ready file ${READY_FILE}: [${content}] ros_node: pid [${pid}] starttime [${start}]"
+  echo "ready file ${READY_FILE}: [${content}] mask_compare: pid [${pid}] starttime [${start}]"
   [ "$(xargs <<<"${content}")" = "${pid} ${start}" ]
   # Also through ros2 run, as the healthcheck docs show it.
-  run timeout --signal=INT --kill-after=5 20 ros2 run node_ros node_ready /t/ros_node
-  echo "ros2 run node_ros node_ready /t/ros_node: exit=${status} ${output}"
+  run timeout --signal=INT --kill-after=5 20 ros2 run mask_compare_ros node_ready /t/mask_compare
+  echo "ros2 run mask_compare_ros node_ready /t/mask_compare: exit=${status} ${output}"
   [ "${status}" -eq 0 ]
 }
 
@@ -178,10 +173,10 @@ yaml.safe_dump(d, open(sys.argv[2], "w"))
   wait_gone "${NODE_PID}" || { dump_node_log; false; }
   dump_node_log
   # The node got as far as declaring parameters (not an argument parse error).
-  grep -qF 'processing.prefix' "${NODE_LOG}" || { echo "log does not name processing.prefix"; false; }
+  grep -qF 'topics.output.result' "${NODE_LOG}" || { echo "log does not name topics.output.result"; false; }
   [ ! -e "${READY_FILE}" ] || { echo "stale ready file still there: $(cat "${READY_FILE}")"; false; }
   require_ready_bin
-  ready_check /t/ros_node
+  ready_check /t/mask_compare
   [ "${status}" -ne 0 ]
 }
 
@@ -192,7 +187,7 @@ yaml.safe_dump(d, open(sys.argv[2], "w"))
   start="$(proc_starttime "${SLEEP_PID}")"
   echo "${SLEEP_PID} $((start + 1))" >"${READY_FILE}"
   echo "ready file: [$(cat "${READY_FILE}")] (real start time ${start})"
-  ready_check /t/ros_node
+  ready_check /t/mask_compare
   [ "${status}" -ne 0 ]
   [ "${status}" -ne 124 ] && [ "${status}" -ne 137 ] || { echo "node_ready timed out"; false; }
 }
@@ -202,7 +197,7 @@ yaml.safe_dump(d, open(sys.argv[2], "w"))
   start_sleep
   echo "${SLEEP_PID} $(proc_starttime "${SLEEP_PID}")" >"${READY_FILE}"
   echo "ready file: [$(cat "${READY_FILE}")]"
-  ready_check /t/ros_node
+  ready_check /t/mask_compare
   [ "${status}" -eq 0 ]
 }
 
@@ -210,7 +205,7 @@ yaml.safe_dump(d, open(sys.argv[2], "w"))
   require_ready_bin
   start_sleep
   echo "${SLEEP_PID}" >"${READY_FILE}"
-  ready_check /t/ros_node
+  ready_check /t/mask_compare
   [ "${status}" -ne 0 ]
   [ "${status}" -ne 124 ] && [ "${status}" -ne 137 ] || { echo "node_ready timed out"; false; }
 }
@@ -238,12 +233,12 @@ yaml.safe_dump(d, open(sys.argv[2], "w"))
   kill -KILL "${pid}"
   wait_gone "${pid}"
   [ -e "${READY_FILE}" ] || { echo "ready file gone after SIGKILL (nothing could delete it)"; false; }
-  ready_check /t/ros_node
+  ready_check /t/mask_compare
   [ "${status}" -ne 0 ]
   [ "${status}" -ne 124 ] && [ "${status}" -ne 137 ] || { echo "node_ready timed out"; false; }
 }
 
-@test "ROS_NODE_READY_DIR unset: the ready file is /tmp/ros_node_ready/t.ros_node" {
+@test "ROS_NODE_READY_DIR unset: the ready file is /tmp/ros_node_ready/t.mask_compare" {
   require_ready_bin
   unset ROS_NODE_READY_DIR
   rm -f "/tmp/ros_node_ready/${READY_NAME}"

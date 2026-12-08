@@ -1,4 +1,4 @@
-//! node_ros::logging throttles forwarded `log` records per call site
+//! mask_compare_ros::logging throttles forwarded `log` records per call site
 //! (record file + line): at most one record per site per second, whatever
 //! the level (doc/node-spec.md, "log": repeated messages are throttled).
 //!
@@ -9,7 +9,7 @@
 
 use std::time::{Duration, Instant};
 
-use node_ros::logging::Throttle;
+use mask_compare_ros::logging::Throttle;
 
 const SEC: Duration = Duration::from_secs(1);
 
