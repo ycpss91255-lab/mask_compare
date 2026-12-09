@@ -48,7 +48,7 @@ import rclpy
 from rclpy.node import Node
 from rclpy.qos import (DurabilityPolicy, HistoryPolicy, QoSProfile,
                        ReliabilityPolicy)
-from pipeline_scheduler_msgs.msg import StepCommand, StepStatus
+from pipeline_scheduler_msgs.msg import StepCommand, StepStatus, Wiring, WiringEntry
 from vision_interfaces.msg import (Instance, MaskComparisonArray,
                                    SegmentationResult)
 
@@ -59,6 +59,9 @@ CMD_QOS = DATA_QOS
 STATUS_QOS = QoSProfile(reliability=ReliabilityPolicy.RELIABLE,
                         durability=DurabilityPolicy.VOLATILE,
                         history=HistoryPolicy.KEEP_LAST, depth=100)
+WIRING_QOS = QoSProfile(reliability=ReliabilityPolicy.RELIABLE,
+                        durability=DurabilityPolicy.TRANSIENT_LOCAL,
+                        history=HistoryPolicy.KEEP_LAST, depth=1)
 MODES = {'ONCE': StepCommand.ONCE, 'CONTINUOUS': StepCommand.CONTINUOUS,
          'STOP': StepCommand.STOP}
 STATES = {StepStatus.STARTED: 'STARTED', StepStatus.DONE: 'DONE',
@@ -84,6 +87,8 @@ class Driver(Node):
         sched = sc.get('sched', '/pipeline_scheduler')
         self.cmd_topic = f'{sched}/step_command'
         self.cmd_pub = self.create_publisher(StepCommand, self.cmd_topic, CMD_QOS)
+        self.wiring_pub = self.create_publisher(Wiring, f'{sched}/wiring', WIRING_QOS)
+        self.extra_pubs = {}
         self.data_pubs = {
             'target': self.create_publisher(SegmentationResult, sc['target'], DATA_QOS),
             'reference': self.create_publisher(SegmentationResult, sc['reference'], DATA_QOS),
@@ -137,6 +142,10 @@ class Driver(Node):
             request_id=c.get('request_id', ''), step=c.get('step', 'mask_compare'),
             mode=MODES[c['mode']], timeout_ms=int(c.get('timeout_ms', 5000))))
 
+    def wiring(self, entries):
+        self.wiring_pub.publish(Wiring(entries=[
+            WiringEntry(step=e['step'], port=e['port'], topic=e['topic']) for e in entries]))
+
     def send(self, s):
         msg = SegmentationResult()
         msg.header.request_id = s['request_id']
@@ -147,7 +156,15 @@ class Driver(Node):
         msg.prompt_name = s.get('prompt', 'A' if s['port'] == 'target' else 'B')
         for spec in s.get('instances', []):
             msg.instances.append(instance(spec))
-        self.data_pubs[s['port']].publish(msg)
+        if 'topic' in s:
+            pub = self.extra_pubs.get(s['topic'])
+            if pub is None:
+                pub = self.create_publisher(SegmentationResult, s['topic'], DATA_QOS)
+                self.extra_pubs[s['topic']] = pub
+                self.wait(lambda: pub.get_subscription_count() > 0, 5)
+            pub.publish(msg)
+        else:
+            self.data_pubs[s['port']].publish(msg)
 
 
 def instance(spec):
@@ -177,11 +194,16 @@ def main():
         sc = json.load(f)
     rclpy.init()
     d = Driver(sc)
+    if 'wiring' in sc:
+        d.wiring(sc['wiring'])
     ready = d.wait(d.matched, 30)
     if ready:
         d.spin_for(0.5)  # let discovery settle in both directions
         for step in sc.get('steps', []):
-            if 'command' in step:
+            if 'wiring' in step:
+                d.wiring(step['wiring'])
+                d.spin_for(1.0)
+            elif 'command' in step:
                 d.command(step['command'])
                 d.spin_for(0.3)
             elif 'send' in step:

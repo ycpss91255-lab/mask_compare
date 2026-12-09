@@ -16,11 +16,8 @@
 # Each test records /rosout (rcl_interfaces/msg/Log) with
 # `ros2 topic echo --no-daemon` from before the node starts, under a
 # timeout, then plays a scenario with test/fixtures/mc_tools.py (a fake
-# scheduler: StepCommand CONTINUOUS, then SegmentationResults). Node and
-# scenario helpers: node_helper.bash.
-
-# rcl_interfaces/msg/Log level of WARN.
-ROS_WARN=30
+# scheduler: StepCommand CONTINUOUS, then SegmentationResults). Node,
+# scenario and /rosout helpers: node_helper.bash.
 
 setup_file() {
   load test_helper
@@ -32,53 +29,11 @@ setup() {
   load test_helper
   load node_helper
   node_setup 200
-  ROSOUT_LOG="${BATS_TEST_TMPDIR}/rosout.yaml"
-  ROSOUT_PID=""
 }
 
 teardown() {
   stop_rosout
   node_teardown
-}
-
-# start_rosout: record /rosout in the background (unbuffered, so the file
-# is up to date while the recorder runs).
-start_rosout() {
-  PYTHONUNBUFFERED=1 timeout --signal=INT --kill-after=5 120 \
-    ros2 topic echo --no-daemon /rosout rcl_interfaces/msg/Log \
-    >"${ROSOUT_LOG}" 2>&1 3>&- &
-  ROSOUT_PID=$!
-  sleep 2
-}
-
-stop_rosout() {
-  [[ -n "${ROSOUT_PID}" ]] || return 0
-  kill -INT -- "-${ROSOUT_PID}" 2>/dev/null || kill -INT "${ROSOUT_PID}" 2>/dev/null || true
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    kill -0 "${ROSOUT_PID}" 2>/dev/null || break
-    sleep 0.5
-  done
-  kill -KILL -- "-${ROSOUT_PID}" 2>/dev/null || true
-  ROSOUT_PID=""
-}
-
-# rosout_records <min level>: the recorded /rosout messages from a logger
-# whose name contains mask_compare with level >= <min level>, one per line
-# as "<level> <name> <msg>".
-rosout_records() {
-  python3 -c '
-import sys, yaml
-min_level = int(sys.argv[2])
-for doc in open(sys.argv[1]).read().split("\n---"):
-    try:
-        m = yaml.safe_load(doc)
-    except yaml.YAMLError:
-        continue  # a record cut short by stopping the recorder
-    if not isinstance(m, dict) or "level" not in m:
-        continue
-    if "mask_compare" in str(m.get("name", "")) and int(m["level"]) >= min_level:
-        print(m["level"], m.get("name"), str(m.get("msg")).replace("\n", " "))
-' "${ROSOUT_LOG}" "$1"
 }
 
 # warns_with <word>...: the WARN records containing every word, one per line.
