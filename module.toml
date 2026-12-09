@@ -1,0 +1,19 @@
+# The module's declaration for the pipeline scheduler (pipeline_scheduler
+# doc/contract.md chapter 2): its name (= node name) and ports. Not a ROS
+# parameter file. mask_compare reads no request parameter, so
+# [request_params] is left out.
+
+[module]
+name = "mask_compare"
+
+[[inputs]]
+port = "target"
+type = "vision_interfaces/msg/SegmentationResult"
+
+[[inputs]]
+port = "reference"
+type = "vision_interfaces/msg/SegmentationResult"
+
+[[outputs]]
+port = "result"
+type = "vision_interfaces/msg/MaskComparisonArray"
