@@ -9,7 +9,7 @@
 //! not fatal). No object left on a side is a failure naming that side. A
 //! and B of different sizes is not a failure: the overlap fields are -1.
 
-use mask_compare_core::{compare, CompareConfig, CompareError, Side};
+use mask_compare_core::{compare, CompareConfig, CompareError, Comparison, MaskSet, Side};
 use ros_env::vision_interfaces::msg::{MaskComparisonArray, SegmentationResult};
 
 use crate::convert::{to_mask_comparison, to_mask_set, InputPort, Skipped};
@@ -46,14 +46,7 @@ pub fn handle(
     let comparisons = match compare(&set_a, &set_b, cfg) {
         // Different mask sizes: only the pixel-wise metric is left out
         // (overlap fields -1); everything else is still compared.
-        Err(CompareError::SizeMismatch { .. }) => compare(&set_a, &set_b, &without_overlap(cfg))
-            .map(|mut cs| {
-                if !cfg.metrics.centroid {
-                    // Only computed to have a metric selected.
-                    cs.iter_mut().for_each(|c| c.centroid = None);
-                }
-                cs
-            }),
+        Err(CompareError::SizeMismatch { .. }) => compare_across_sizes(&set_a, &set_b, cfg),
         other => other,
     };
     match comparisons {
@@ -86,13 +79,27 @@ pub fn skipped_detail(skipped: &[Skipped]) -> String {
 
 /// `cfg` without the non-overlap metric; centroid stands in when nothing
 /// else would be left (the caller drops it again).
-fn without_overlap(cfg: &CompareConfig) -> CompareConfig {
+fn without_overlap(cfg: &CompareConfig) -> (CompareConfig, bool) {
     let mut cfg = cfg.clone();
     cfg.metrics.non_overlap = false;
-    if !cfg.metrics.boundary {
+    let stand_in = !cfg.metrics.boundary && !cfg.metrics.centroid;
+    if stand_in {
         cfg.metrics.centroid = true;
     }
-    cfg
+    (cfg, stand_in)
+}
+
+fn compare_across_sizes(
+    a: &MaskSet,
+    b: &MaskSet,
+    cfg: &CompareConfig,
+) -> Result<Vec<Comparison>, CompareError> {
+    let (cfg, stand_in) = without_overlap(cfg);
+    let mut comparisons = compare(a, b, &cfg)?;
+    if stand_in {
+        comparisons.iter_mut().for_each(|c| c.centroid = None);
+    }
+    Ok(comparisons)
 }
 
 /// FAILED detail: the side(s) without an object, then the skipped instances.
