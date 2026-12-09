@@ -104,14 +104,14 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 
 ## 狀態
 
-開發中：純 Rust 核心 crate `mask_compare_core`（`core/`）。ROS 2 外層等 [ros_node-rs](https://github.com/ycpss91255-lab/ros_node-rs) 範本完成後再加入。
+開發中：純 Rust 核心 crate `mask_compare_core`（`core/`）與 ROS 2 外層 crate `node_ros`（`ros/`，目前只有共用模組與 `node_ready`，node 本身尚未加入）。基礎設施來自 [ros_node-rs](https://github.com/ycpss91255-lab/ros_node-rs) 範本，映像以它的共用映像 `ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base` 為基底。
 
-所有指令都在 Docker 容器內執行（開發用映像 `mask_compare-dev`，由 `docker/dev.Dockerfile` 建立，會自動先建置），主機只需要 `just` 與 `docker`：
+所有指令都在 Docker 容器內執行，主機只需要 `just` 與 `docker`：
 
 ```sh
-just test    # 單元測試（不需要 ROS）
+just test    # 建 devel-test 映像，跑 test/bats/ 的 unit、repo、image 測試（含 cargo test --workspace）
 just lint    # cargo fmt --check 與 clippy（警告視為錯誤）
-just build   # 只建置開發用映像
+just build   # 建 devel 映像，在容器裡 cargo build
 ```
 
 目前的邊界差距用暴力法計算（每一對物體為 O(|A|×|B|)），大型 mask 搭配 `all_pairs` 時可能較慢；之後可以換成距離轉換，不影響輸出。

@@ -1,4 +1,22 @@
 [workspace]
 resolver = "2"
-members = ["core"]
-# `ros` crate is added when ros_node-rs#1 (template) lands.
+members = ["core", "ros"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+# rclrs 0.8's MSRV; the devel image pins the same toolchain.
+rust-version = "1.85"
+license = "Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+mask_compare_core = { path = "core" }
+rclrs = "0.8"
+# Signal handling for a normal exit (node_ros::shutdown); already in the
+# lock through rclrs.
+libc = "0.2"
+# The core logs through this facade; node_ros forwards it to ROS logging.
+log = { version = "0.4", features = ["std"] }
+# Generated interface crates of the sourced ROS install (std_msgs, ...).
+ros-env = "0.3"
