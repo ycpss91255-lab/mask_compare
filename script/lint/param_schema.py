@@ -46,6 +46,52 @@ def field_path(error):
     return ".".join(parts) if parts else "(top level)"
 
 
+def resolve(root, sub):
+    """Follow local $ref ("#/...") of sub inside the schema root."""
+    seen = 0
+    while isinstance(sub, dict) and str(sub.get("$ref", "")).startswith("#/"):
+        node = root
+        for part in sub["$ref"][2:].split("/"):
+            node = node[part.replace("~1", "/").replace("~0", "~")]
+        sub = node
+        seen += 1
+        if seen > 32:
+            break
+    return sub
+
+
+def required_leaves(root, sub, prefix):
+    """Dotted names of the required leaf parameters under sub."""
+    sub = resolve(root, sub)
+    props = sub.get("properties") if isinstance(sub, dict) else None
+    req = sub.get("required") if isinstance(sub, dict) else None
+    if not props or not req:
+        return [prefix]
+    out = []
+    for name in req:
+        out += required_leaves(root, props.get(name, {}), prefix + "." + name)
+    return out
+
+
+def missing_params(root, error):
+    """For a "required" error: the missing parameters under ros__parameters
+    (full dotted names, leaves only), e.g. ["topics.output.result"], so a
+    missing parent map still names the parameters it should hold."""
+    if error.validator != "required" or not isinstance(error.instance, dict):
+        return []
+    parts = [str(p) for p in error.absolute_path]
+    if "ros__parameters" in parts:
+        parts = parts[parts.index("ros__parameters") + 1:]
+    props = error.schema.get("properties", {})
+    out = []
+    for name in error.validator_value:
+        if name in error.instance or not error.message.startswith(repr(name)):
+            continue
+        prefix = ".".join(parts + [name])
+        out += required_leaves(root, props.get(name, {}), prefix)
+    return out
+
+
 def check(param_path, schema_path):
     params, msg = load(param_path, "yaml")
     if msg:
@@ -68,7 +114,9 @@ def check(param_path, schema_path):
         err("%s: unresolvable $ref: %s" % (schema_path, e))
         return ERROR
     for e in errors:
-        print("%s: %s: %s" % (param_path, field_path(e), e.message))
+        missing = missing_params(schema, e)
+        extra = " (missing: %s)" % ", ".join(missing) if missing else ""
+        print("%s: %s: %s%s" % (param_path, field_path(e), e.message, extra))
     return INVALID if errors else OK
 
 
