@@ -1,0 +1,9 @@
+# Interface packages built into the image (Dockerfile stage `interfaces`):
+# vcs import + colcon build into /opt/interfaces/install, which later
+# stages and the test helper source after ROS. Pin every entry to a tag,
+# never a branch or a commit hash.
+repositories:
+  vision_interfaces:
+    type: git
+    url: https://github.com/ycpss91255-lab/vision_interfaces.git
+    version: v0.1.0
