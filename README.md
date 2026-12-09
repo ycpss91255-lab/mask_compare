@@ -18,18 +18,22 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 - 輸入：兩個 mask，來自分割後端（例如 seggpt）。請求帶兩組範例，由 [pipeline_scheduler](https://github.com/ycpss91255-lab/pipeline_scheduler) 各跑一次分割，兩個結果都到齊後送進來（D40）。
 - 只處理 2D pixel。3D 位置的比對在 [pose_compare](https://github.com/ycpss91255-lab/pose_compare)（D41）。
 - 用 Rust 寫（D31）。核心不綁 ROS，ROS 2 只作為最外層的通訊方式（D9）。
-- 用一份 TOML 宣告自己的輸入與輸出，資料型別引用 [vision_interfaces](https://github.com/ycpss91255-lab/vision_interfaces)（D32、D35）。
+- 用 `module.toml` 宣告自己的輸入與輸出，資料型別引用 [vision_interfaces](https://github.com/ycpss91255-lab/vision_interfaces)（D32、D35）。
+- 透過 pipeline_scheduler 的整合套件 `pipeline_scheduler_step` 接受排程器的指令，並回報步驟狀態。
 
 ## 輸入與輸出
 
-| 方向 | 型別（vision_interfaces） | 說明 |
-|---|---|---|
-| 輸入 | `SegmentationResult` ×2 | `prompt_name` 分別是範例 A 與 B，以 `request_id` 配對 |
-| 輸出 | `MaskComparisonArray` | 每個請求一則，內含每一對物體的 `MaskComparison` |
+| 方向 | port | 型別 | 說明 |
+|---|---|---|---|
+| 輸入 | `target` | `vision_interfaces/msg/SegmentationResult` | 範例 A 的分割結果 |
+| 輸入 | `reference` | `vision_interfaces/msg/SegmentationResult` | 範例 B 的分割結果 |
+| 輸出 | `result` | `vision_interfaces/msg/MaskComparisonArray` | 每個請求一則，內含每一對物體的 `MaskComparison` |
 
-- topic 為 `~/input/<port>`、`~/output/<port>`，port 名稱與 `module.toml` 一致（待 ROS 外層實作時定案）。
-- 每個物體的 mask 是 mono8，**任何非 0 值都算前景**（vision_interfaces 規定為 0／255）。
-- 失敗不放在輸出訊息裡，由排程器的步驟狀態回報（FAILED 與原因，見下方「失敗」）。
+- port 與型別宣告在 `module.toml`（pipeline_scheduler `doc/contract.md` 第 2 章）；不讀任何請求參數，所以沒有 `[request_params]`。
+- topic 預設為 `~/input/target`、`~/input/reference`、`~/output/result`，由參數 `topics.*` 決定（見「參數與預設值」）。
+- 兩個輸入以 `header.request_id` 配對；輸出的 `header`（`request_id`、`stamp`、`frame_id`）照抄 `target` 的。`prompt_name_a`、`prompt_name_b` 分別取自 `target`、`reference` 的 `prompt_name`。
+- 每個物體的 mask 只接受 mono8，**任何非 0 值都算前景**（vision_interfaces 規定為 0／255）；每列 `step` 個位元組，前 `width` 個是 pixel，其餘為 padding，不讀。
+- 失敗不放在輸出訊息裡，由排程器的步驟狀態回報（見下方「排程器指令與步驟狀態」）。
 
 ### 核心結果與訊息欄位的對應
 
@@ -45,17 +49,53 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 
 沒計算的值（量法沒選）：浮點欄位填 NaN，整數欄位填 -1（整數欄位為 int64，所以能放 -1）。`a_pixels`、`b_pixels` 永遠有值。
 
-### 失敗（FAILED）
+### 無效的 mask
 
-依下列順序檢查，遇到第一個錯誤就停止：
+某個物體的 mask 無法使用時，**只跳過那個物體**，其餘照樣比較，並寫一筆 WARN log（哪一邊、`instance_id`、原因）。無效的情況：
 
-1. **沒有選任何量法**：設定錯誤。
-2. **某一邊沒有物體**：回報 FAILED，說明是哪一邊（A、B 或兩邊）以及該邊的 `prompt_name`；兩邊都沒有時兩個都列出，A 在前。前景 pixel 數為 0 的物體不算物體。訊息例：`no object on side A (label "cup")`、`no object on both sides (label "cup", "bottle")`。
+- `encoding` 不是 `mono8`；
+- `step` 小於 `width`；
+- `data` 的長度不等於 `step × height`。
+
+前景 pixel 數為 0 的 mask 是有效的，不跳過；它不算物體（見「邊角案例」）。
+
+### 核心的錯誤
+
+核心依下列順序檢查，遇到第一個錯誤就停止：
+
+1. **沒有選任何量法**：設定錯誤（node 在啟動時就拒絕這種設定，見「參數與預設值」）。
+2. **某一邊沒有物體**：說明是哪一邊（A、B 或兩邊）以及該邊的 `prompt_name`；兩邊都沒有時兩個都列出，A 在前。前景 pixel 數為 0 的物體不算物體。訊息例：`no object on side A (label "cup")`、`no object on both sides (label "cup", "bottle")`。
 3. **兩邊 mask 尺寸不同**（**只在選了不重疊面積時檢查**）：A 的每個物體都和 B 的每個物體比較尺寸，與配對方式無關（`best_confidence` 沒選到的物體也算）；回報第一組不同的兩邊寬、高。訊息例：`mask size mismatch: A is 64x80, B is 8x8 (width x height)`。
+
+node 不把第 3 項當失敗：兩邊 mask 尺寸不同時照常發布，`non_overlap_pixels`、`overlap_pixels` 填 -1，其他量法照算。
+
+## 排程器指令與步驟狀態
+
+node 由 [pipeline_scheduler](https://github.com/ycpss91255-lab/pipeline_scheduler) 指揮（`doc/contract.md` 第 5 章），訂閱 `<scheduler.node>/step_command`、`<scheduler.node>/wiring`，發布 `<scheduler.node>/step_status`。
+
+| 指令 | 行為 |
+|---|---|
+| ONCE | 整合套件以 `header.request_id` 配對 `target` 與 `reference`，兩邊到齊才比對；逾時未到齊由套件回報 FAILED。比對後發布一則 `MaskComparisonArray` 並回報 DONE |
+| CONTINUOUS | 從開始到 STOP（或被新的 CONTINUOUS 取代）之間，node 自己以 `header.request_id` 配對，每對到齊就比對並發布；處理失敗只寫 ERROR log，不回報 FAILED |
+| STOP | 結束 CONTINUOUS，清空 node 自己的配對緩衝 |
+
+ONCE 的結果：
+
+- 成功：發布並回報 DONE；有物體因 mask 無效而被跳過時，以 `done_with` 回報 DONE，detail 列出跳過的項目（哪一邊、`instance_id`、原因）。
+- 跳過無效 mask 後某一邊沒有物體：**不發布**，回報 FAILED，detail 指出是 `target`、`reference` 或兩邊，有跳過的項目也一起列出。訊息例：`no object on reference`、`no object on target; skipped: target instance 4: encoding rgb8 is not mono8`。
+
+CONTINUOUS 的配對：
+
+- 只在 CONTINUOUS 開始到結束之間收資料；ONCE 期間到的輸入不會被 CONTINUOUS 再處理一次。STOP 或新的 CONTINUOUS 開始時清空緩衝。
+- 每個 port 各自最多保留 `scheduler.input_buffer` 個 `request_id`；滿了丟掉最舊的，並寫 WARN log。
+- 同一個 port 收到相同 `request_id` 時以新的取代舊的，並寫 WARN log。
+- 同一處的 log 每秒最多記一筆。
 
 ## 參數與預設值
 
-預設值只寫在 `config/<node>.param.yaml`，並以 schema 驗證；程式內不寫預設值（D46、D50）。行為上的選擇都可以調整，**預設輸出所有能提供的資料**（D35、D38）。參數檔的確切鍵名待外層實作時定案，下表欄位對應核心的 `CompareConfig`。
+預設值只寫在 `config/mask_compare.param.yaml`，並以 `schema/mask_compare.schema.json` 驗證；程式內不寫預設值（D46、D50）。行為上的選擇都可以調整，**預設輸出所有能提供的資料**（D35、D38）。
+
+參數分層，後者優先：repo 的參數檔 < 部署參數檔（launch 參數 `deploy_param_file`，預設不用）< 啟動時的 `-p`。任何參數缺少或值不合法時，node 啟動失敗（非 0 結束碼），log 寫出參數名稱。
 
 | 參數 | 意義 | 可選值 | 預設 |
 |---|---|---|---|
@@ -63,8 +103,16 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 | `metrics.boundary` | 邊界差距（`hausdorff` 與 `gap` 一起算） | true／false | true |
 | `metrics.non_overlap` | 不重疊面積 | true／false | true |
 | `pairing` | 任一邊有多個物體時的配對方式 | `all_pairs`、`best_confidence` | `all_pairs` |
+| `topics.input.target` | `target` 的 topic | 字串 | `~/input/target` |
+| `topics.input.reference` | `reference` 的 topic | 字串 | `~/input/reference` |
+| `topics.output.result` | `result` 的 topic | 字串 | `~/output/result` |
+| `qos.<input\|output>.<port>.<field>` | 各 port 的 QoS；`<field>` 為 `reliability`、`durability`、`history`、`depth` | `reliability`：`reliable`、`best_effort`；`durability`：`volatile`、`transient_local`；`history`：`keep_last`、`keep_all`；`depth`：≥ 1 的整數 | `reliable`、`volatile`、`keep_last`、10 |
+| `scheduler.step` | 在排程器中的步驟名稱，部署時改成實際的步驟名 | 非空字串 | `mask_compare` |
+| `scheduler.node` | 排程器 node 的完整名稱 | 以 `/` 開頭的名稱 | `/pipeline_scheduler` |
+| `scheduler.wiring.enabled` | 是否接受排程器的 Wiring 公告 | true／false | true |
+| `scheduler.input_buffer` | 每個 port 保留的 `request_id` 數 | ≥ 1 的整數 | 10 |
 
-三種量法至少要選一種，全部關閉會被視為設定錯誤。
+三種量法至少要選一種，全部關閉時 node 啟動失敗。`scheduler.*` 由 `pipeline_scheduler_step` 讀取。
 
 ### 量法
 
@@ -99,12 +147,14 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 | mask 中有洞 | 洞視為背景，洞的周圍也算邊界，因此會影響 `hausdorff`。另一個物體若整個位在洞裡，兩者沒有重疊，`gap` 是它到洞邊的距離（≥ 1），不是 0。中心點與面積只計前景 pixel |
 | 一個物體由多塊不相連的區域組成 | 仍視為**一個**物體：中心點是所有區域的平均，可能落在物體外面；每一塊的邊界都算進 `hausdorff`，`gap` 取最近的那一塊 |
 | 邊界 pixel 的判定 | 前景 pixel 的上下左右（4 鄰域）任一個是背景或在影像外，就是邊界。單一 pixel 或寬度只有 1 的線，整個物體都是邊界 |
-| 兩邊 mask 尺寸不同 | 選了不重疊面積 → FAILED，回報兩邊尺寸；沒選 → 正常輸出（中心點與邊界差距都可跨尺寸比較，座標以各自影像的左上角為原點） |
-| mono8 資料長度不是寬×高 | 無法建立 mask，回報預期與實際的位元組數 |
+| 兩邊 mask 尺寸不同 | node 照常發布：`non_overlap_pixels`、`overlap_pixels` 填 -1，中心點與邊界差距照算（座標以各自影像的左上角為原點）。核心選了不重疊面積時會回報兩邊尺寸的錯誤，見「核心的錯誤」 |
+| mono8 資料長度不是 `step × height` | 那個物體被跳過，其餘照樣比較，見「無效的 mask」 |
 
 ## 狀態
 
-開發中：純 Rust 核心 crate `mask_compare_core`（`core/`）與 ROS 2 外層 ROS 套件／crate `mask_compare_ros`（`ros/`：執行檔 `mask_compare` 已建立訂閱 `input/target`、`input/reference` 與發布 `output/result`，比對邏輯尚未接上；另有健康檢查 `node_ready`）。基礎設施來自 [ros_node-rs](https://github.com/ycpss91255-lab/ros_node-rs) 範本，映像以它的共用映像 `ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base` 為基底。
+純 Rust 核心 crate `mask_compare_core`（`core/`）與 ROS 2 外層 ROS 套件／crate `mask_compare_ros`（`ros/`）。執行檔 `mask_compare` 以 `ros2 launch mask_compare_ros mask_compare.launch.xml` 或 `ros2 run mask_compare_ros mask_compare` 啟動；另有健康檢查 `node_ready <node 完整名稱>`：node 初始化完成後寫就緒檔（`$ROS_NODE_READY_DIR`，未設定時為 `/tmp/ros_node_ready`），正常結束時刪除。
+
+基礎設施來自 [ros_node-rs](https://github.com/ycpss91255-lab/ros_node-rs) 範本，映像以它的共用映像 `ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base` 為基底。介面套件在 `interfaces.repos` 以 tag 固定（vision_interfaces v0.1.0、pipeline_scheduler v0.1.1 的 `pipeline_scheduler_msgs`），建置在映像裡；整合套件 `pipeline_scheduler_step` 是 Cargo 的 git 依賴，tag v0.1.1。
 
 所有指令都在 Docker 容器內執行，主機只需要 `just` 與 `docker`：
 
