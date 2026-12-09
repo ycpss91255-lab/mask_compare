@@ -76,6 +76,20 @@ require_mt() {
   grep -qxF "${name}" <<<"${bins}"
 }
 
+@test "the module name is the node name: every <node> name in the launch file and NODE_NAME in ros/src/main.rs" {
+  require_mt
+  local name launch_names node_name
+  name="$(mt '.module.name')"
+  # name="..." of each <node ...> element (attributes on its first line).
+  launch_names="$(grep -oE '<node [^>]*' "${RS_SRC}/launch/mask_compare.launch.xml" |
+    grep -oE ' name="[^"]*"' | sed -E 's/^ name="(.*)"$/\1/')"
+  node_name="$(sed -nE 's/^const NODE_NAME: &str = "([^"]*)";$/\1/p' "${RS_SRC}/ros/src/main.rs")"
+  echo "module name [${name}] launch <node> names [${launch_names//$'\n'/ }] NODE_NAME [${node_name}]"
+  [ -n "${launch_names}" ] || { echo "no <node name=...> in the launch file"; return 1; }
+  [ -z "$(grep -vxF "${name}" <<<"${launch_names}" || true)" ] || { echo "a launch <node> name differs"; return 1; }
+  [ "${node_name}" = "${name}" ]
+}
+
 @test "inputs: exactly target and reference, both vision_interfaces/msg/SegmentationResult" {
   require_mt
   local got t
@@ -135,15 +149,17 @@ require_mt() {
   [ -z "${dup}" ]
 }
 
-@test "each port has its topics.<input|output>.<port> parameter in the repo param file, and no other port does" {
+@test "each port has its topics.<input|output>.<port> and qos.<input|output>.<port> parameters in the repo param file, and no other port does" {
   require_mt
   [ -f "${PARAMS}" ] || { echo "missing config/mask_compare.param.yaml"; false; }
-  local dir sec want got
-  for dir in input output; do
-    sec="${dir}s"
-    want="$(ports "${sec}" | sort)"
-    got="$(yq ".\"/**\".ros__parameters.topics.${dir} // {} | keys | .[]" "${PARAMS}" | sort)"
-    echo "${sec} in module.toml: [${want//$'\n'/ }] topics.${dir}.* in the param file: [${got//$'\n'/ }]"
-    [ "${got}" = "${want}" ] || return 1
+  local group dir sec want got
+  for group in topics qos; do
+    for dir in input output; do
+      sec="${dir}s"
+      want="$(ports "${sec}" | sort)"
+      got="$(yq ".\"/**\".ros__parameters.${group}.${dir} // {} | keys | .[]" "${PARAMS}" | sort)"
+      echo "${sec} in module.toml: [${want//$'\n'/ }] ${group}.${dir}.* in the param file: [${got//$'\n'/ }]"
+      [ "${got}" = "${want}" ] || return 1
+    done
   done
 }
