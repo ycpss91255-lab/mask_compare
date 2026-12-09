@@ -1,6 +1,6 @@
 #!/usr/bin/env bats
 # Issue #1, second slice, step 4: the health check command node_ready is a
-# bin target of the ros crate (node_ros). Test-tools image, repo mounted
+# bin target of the ros crate (mask_compare_ros). Test-tools image, repo mounted
 # read-only. Behaviour: test/bats/unit/10_ready.bats.
 
 setup() {

@@ -2,7 +2,7 @@
 //! deployment param file < `-p` at start.
 //!
 //! rcl alone does not give that order: with two `--params-file`, a value in
-//! the later file beats a `-p` given on the command line. So node_ros takes
+//! the later file beats a `-p` given on the command line. So mask_compare_ros takes
 //! the `-p` rules of the command line and hands them to the node again as
 //! node-specific arguments (rclrs `NodeOptions::arguments`), which rank above
 //! every global argument, param files included. The rules are passed on
@@ -14,7 +14,7 @@
 //!
 //! ```ignore
 //! let node = executor.create_node(
-//!     "my_node".arguments(node_ros::params::cli_param_args(std::env::args())),
+//!     "my_node".arguments(mask_compare_ros::params::cli_param_args(std::env::args())),
 //! )?;
 //! ```
 
@@ -149,8 +149,13 @@ mod tests {
     #[test]
     fn node_name_prefix_is_passed_on_unchanged() {
         assert_eq!(
-            rules(&["node", "--ros-args", "-p", "ros_node:processing.prefix:=X"]),
-            ["ros_node:processing.prefix:=X"]
+            rules(&[
+                "node",
+                "--ros-args",
+                "-p",
+                "mask_compare:pairing:=all_pairs"
+            ]),
+            ["mask_compare:pairing:=all_pairs"]
         );
     }
 

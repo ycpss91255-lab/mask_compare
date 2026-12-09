@@ -1,0 +1,86 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Parameters for mask_compare",
+  "type": "object",
+  "definitions": {
+    "topic": { "type": "string", "minLength": 1 },
+    "qos": {
+      "type": "object",
+      "properties": {
+        "reliability": { "type": "string", "enum": ["reliable", "best_effort"] },
+        "durability": { "type": "string", "enum": ["volatile", "transient_local"] },
+        "history": { "type": "string", "enum": ["keep_last", "keep_all"] },
+        "depth": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Queue depth; used with history keep_last."
+        }
+      },
+      "required": ["reliability", "durability", "history", "depth"],
+      "additionalProperties": false
+    },
+    "mask_compare": {
+      "type": "object",
+      "properties": {
+        "topics": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "target": { "$ref": "#/definitions/topic" },
+                "reference": { "$ref": "#/definitions/topic" }
+              },
+              "required": ["target", "reference"],
+              "additionalProperties": false
+            },
+            "output": {
+              "type": "object",
+              "properties": { "result": { "$ref": "#/definitions/topic" } },
+              "required": ["result"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["input", "output"],
+          "additionalProperties": false
+        },
+        "qos": {
+          "type": "object",
+          "properties": {
+            "input": {
+              "type": "object",
+              "properties": {
+                "target": { "$ref": "#/definitions/qos" },
+                "reference": { "$ref": "#/definitions/qos" }
+              },
+              "required": ["target", "reference"],
+              "additionalProperties": false
+            },
+            "output": {
+              "type": "object",
+              "properties": { "result": { "$ref": "#/definitions/qos" } },
+              "required": ["result"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["input", "output"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["topics", "qos"],
+      "additionalProperties": false
+    }
+  },
+  "properties": {
+    "/**": {
+      "type": "object",
+      "properties": {
+        "ros__parameters": { "$ref": "#/definitions/mask_compare" }
+      },
+      "required": ["ros__parameters"],
+      "additionalProperties": false
+    }
+  },
+  "required": ["/**"],
+  "additionalProperties": false
+}

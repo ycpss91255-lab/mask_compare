@@ -42,7 +42,7 @@ main_eprintlns() {
 }
 
 @test "ros/src/main.rs: no eprintln! outside main() (runtime errors go to ROS logging)" {
-  skip "paused in mask_compare #1 step 0: the example node ros_node was removed; cycle 1 retargets this check to the mask_compare node"
+  [ -f "${RS_SRC}/ros/src/main.rs" ] || { echo "missing ros/src/main.rs"; false; }
   local hits
   hits="$(main_eprintlns)"
   echo "eprintln! lines (line, inside main): ${hits}"
@@ -50,7 +50,7 @@ main_eprintlns() {
 }
 
 @test "ros/src/main.rs: at most one eprintln! in main() (startup failure)" {
-  skip "paused in mask_compare #1 step 0: the example node ros_node was removed; cycle 1 retargets this check to the mask_compare node"
+  [ -f "${RS_SRC}/ros/src/main.rs" ] || { echo "missing ros/src/main.rs"; false; }
   local hits
   hits="$(main_eprintlns)"
   echo "eprintln! lines (line, inside main): ${hits}"

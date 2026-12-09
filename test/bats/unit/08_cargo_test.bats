@@ -3,8 +3,8 @@
 # this suite in the devel-test image. Offline (CARGO_NET_OFFLINE, crates
 # pre-fetched in the image), on the writable staged copy of the repo.
 #
-# Besides exit 0, the node_ros library's unit tests must actually have run:
-# a passing `cargo test` that ran 0 tests of node_ros would hide them.
+# Besides exit 0, the mask_compare_ros library's unit tests must actually have run:
+# a passing `cargo test` that ran 0 tests of mask_compare_ros would hide them.
 # Likewise the core crate mask_compare_core: its tests must have run, and
 # their count is printed in the `just test` output.
 
@@ -16,7 +16,7 @@ setup_file() {
     >"${RS_WS}/cargo_test.log" 2>&1 || rc=$?
   echo "${rc}" >"${RS_WS}/cargo_test.status"
   # mask_compare: the core crate alone (already built above), so its tests
-  # can be counted apart from node_ros's.
+  # can be counted apart from mask_compare_ros's.
   rc=0
   cargo test -p mask_compare_core --locked --manifest-path "${src}/Cargo.toml" \
     >"${RS_WS}/core_test.log" 2>&1 || rc=$?
@@ -35,18 +35,18 @@ setup() {
   [ "${rc}" -eq 0 ] || { tail -n 80 "${LOG}"; false; }
 }
 
-@test "cargo test ran node_ros library unit tests (more than 0 passed)" {
-  # The "test result" line that follows the node_ros lib test binary
-  # (Running unittests src/lib.rs (.../deps/node_ros-<hash>)).
+@test "cargo test ran mask_compare_ros library unit tests (more than 0 passed)" {
+  # The "test result" line that follows the mask_compare_ros lib test binary
+  # (Running unittests src/lib.rs (.../deps/mask_compare_ros-<hash>)).
   local passed
   passed="$(awk '
-    /^ *Running / { cur = ($0 ~ /unittests src\/lib\.rs/ && $0 ~ /\/node_ros-[0-9a-f]+\)/) }
+    /^ *Running / { cur = ($0 ~ /unittests src\/lib\.rs/ && $0 ~ /\/mask_compare_ros-[0-9a-f]+\)/) }
     cur && /^test result:/ {
       for (i = 1; i <= NF; i++) if ($(i + 1) == "passed;") { print $i; exit }
     }
   ' "${LOG}")"
-  echo "node_ros lib tests passed: [${passed}]"
-  [ -n "${passed}" ] || { echo "no node_ros lib test result in the log:"; grep -E '^ *Running |^test result:' "${LOG}"; false; }
+  echo "mask_compare_ros lib tests passed: [${passed}]"
+  [ -n "${passed}" ] || { echo "no mask_compare_ros lib test result in the log:"; grep -E '^ *Running |^test result:' "${LOG}"; false; }
   [ "${passed}" -gt 0 ]
 }
 

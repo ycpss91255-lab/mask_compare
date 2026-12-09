@@ -104,7 +104,7 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 
 ## 狀態
 
-開發中：純 Rust 核心 crate `mask_compare_core`（`core/`）與 ROS 2 外層 crate `node_ros`（`ros/`，目前只有共用模組與 `node_ready`，node 本身尚未加入）。基礎設施來自 [ros_node-rs](https://github.com/ycpss91255-lab/ros_node-rs) 範本，映像以它的共用映像 `ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base` 為基底。
+開發中：純 Rust 核心 crate `mask_compare_core`（`core/`）與 ROS 2 外層 ROS 套件／crate `mask_compare_ros`（`ros/`：執行檔 `mask_compare` 已建立訂閱 `input/target`、`input/reference` 與發布 `output/result`，比對邏輯尚未接上；另有健康檢查 `node_ready`）。基礎設施來自 [ros_node-rs](https://github.com/ycpss91255-lab/ros_node-rs) 範本，映像以它的共用映像 `ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base` 為基底。
 
 所有指令都在 Docker 容器內執行，主機只需要 `just` 與 `docker`：
 

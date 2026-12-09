@@ -8,7 +8,7 @@ publish = false
 [workspace]
 
 [dependencies]
-node_ros = { path = "../../../ros" }
+mask_compare_ros = { path = "../../../ros" }
 # ros-env exposes the generated interface crates on AMENT_PREFIX_PATH
 # (std_msgs ships them in the image) as ros_env::<pkg>.
 ros-env = "0.3"
