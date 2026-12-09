@@ -23,7 +23,7 @@ use std::num::NonZeroUsize;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex, MutexGuard};
 
-use log::warn;
+use log::{error, warn};
 use mask_compare_core::CompareConfig;
 use mask_compare_ros::config::{METRIC_PARAMS, PAIRING_PARAM};
 use mask_compare_ros::convert::{InputPort, Skipped};
@@ -200,7 +200,7 @@ fn continuous_input(
         }
         Outcome::Failed { detail, skipped } => {
             warn_skipped(&skipped);
-            warn!("request {request_id}: not published: {detail}");
+            error!("request {request_id}: not published: {detail}");
         }
     }
 }
