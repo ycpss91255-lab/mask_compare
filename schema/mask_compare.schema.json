@@ -65,9 +65,42 @@
           },
           "required": ["input", "output"],
           "additionalProperties": false
+        },
+        "metrics": {
+          "type": "object",
+          "description": "What to compute; at least one on (checked by the node).",
+          "properties": {
+            "centroid": { "type": "boolean" },
+            "boundary": { "type": "boolean" },
+            "non_overlap": { "type": "boolean" }
+          },
+          "required": ["centroid", "boundary", "non_overlap"],
+          "additionalProperties": false
+        },
+        "pairing": { "type": "string", "enum": ["all_pairs", "best_confidence"] },
+        "scheduler": {
+          "type": "object",
+          "description": "Read by pipeline_scheduler_step's StepNode.",
+          "properties": {
+            "step": { "type": "string", "minLength": 1 },
+            "node": {
+              "type": "string",
+              "pattern": "^(/[A-Za-z_][A-Za-z0-9_]*)+$",
+              "description": "Absolute name of the pipeline_scheduler node."
+            },
+            "wiring": {
+              "type": "object",
+              "properties": { "enabled": { "type": "boolean" } },
+              "required": ["enabled"],
+              "additionalProperties": false
+            },
+            "input_buffer": { "type": "integer", "minimum": 1 }
+          },
+          "required": ["step", "node", "wiring", "input_buffer"],
+          "additionalProperties": false
         }
       },
-      "required": ["topics", "qos"],
+      "required": ["topics", "qos", "metrics", "pairing", "scheduler"],
       "additionalProperties": false
     }
   },

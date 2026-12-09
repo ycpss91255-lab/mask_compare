@@ -1,14 +1,18 @@
 //! Node `mask_compare`: subscribes `~/input/target` and `~/input/reference`
 //! (vision_interfaces/msg/SegmentationResult), publishes `~/output/result`
-//! (vision_interfaces/msg/MaskComparisonArray). Topic names and each port's
-//! QoS are mandatory parameters: their values come from
-//! config/mask_compare.param.yaml (or a later layer), never from code.
+//! (vision_interfaces/msg/MaskComparisonArray). Topic names, each port's
+//! QoS, `metrics.*` and `pairing` are mandatory parameters: their values
+//! come from config/mask_compare.param.yaml (or a later layer), never from
+//! code.
 //!
 //! Comparing the inputs comes in later cycles; for now the node only holds
 //! its endpoints.
 
 use std::process::ExitCode;
+use std::sync::Arc;
 
+use mask_compare_core::CompareConfig;
+use mask_compare_ros::config::{METRIC_PARAMS, PAIRING_PARAM};
 use mask_compare_ros::rclrs::*;
 use ros_env::vision_interfaces::msg::{MaskComparisonArray, SegmentationResult};
 
@@ -44,6 +48,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let target_qos = mask_compare_ros::qos::input(&node, "target")?;
     let reference_qos = mask_compare_ros::qos::input(&node, "reference")?;
     let result_qos = mask_compare_ros::qos::output(&node, "result")?;
+    let (_config, _config_params) = compare_config(&node)?;
 
     let _publisher =
         node.create_publisher::<MaskComparisonArray>(result.as_str().qos(result_qos.profile()))?;
@@ -63,4 +68,39 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     executor.spin(SpinOptions::default()).first_error()?;
     readiness.finish()?;
     Ok(())
+}
+
+/// The declared comparison parameters; kept alive with the node.
+struct ConfigParams {
+    _metrics: Vec<MandatoryParameter<bool>>,
+    _pairing: MandatoryParameter<Arc<str>>,
+}
+
+/// Declares `metrics.*` and `pairing` (mandatory) and builds the comparison
+/// settings from their values (mask_compare_ros::config); every error names
+/// the parameter.
+fn compare_config(node: &Node) -> Result<(CompareConfig, ConfigParams), String> {
+    let mut metrics = Vec::with_capacity(METRIC_PARAMS.len());
+    for name in METRIC_PARAMS {
+        let param = node
+            .declare_parameter::<bool>(name)
+            .mandatory()
+            .map_err(|e| format!("parameter '{name}': {e}"))?;
+        metrics.push(param);
+    }
+    let pairing = node
+        .declare_parameter::<Arc<str>>(PAIRING_PARAM)
+        .mandatory()
+        .map_err(|e| format!("parameter '{PAIRING_PARAM}': {e}"))?;
+    let config = mask_compare_ros::config::compare_config(
+        metrics[0].get(),
+        metrics[1].get(),
+        metrics[2].get(),
+        &pairing.get(),
+    )?;
+    let params = ConfigParams {
+        _metrics: metrics,
+        _pairing: pairing,
+    };
+    Ok((config, params))
 }
