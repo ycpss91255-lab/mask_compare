@@ -84,6 +84,13 @@ def missing_params(root, error):
         parts = parts[parts.index("ros__parameters") + 1:]
     props = error.schema.get("properties", {})
     out = []
+    # jsonschema reports one "required" error per missing property, but every
+    # such error carries the whole "required" list (validator_value). Its
+    # message, "'<name>' is a required property", is the only place that says
+    # which property this error is about, so keep the name it starts with;
+    # otherwise each error would list every missing property again. This
+    # depends on jsonschema's message format: if that changes, the extra
+    # "(missing: ...)" text is dropped and the error itself is still printed.
     for name in error.validator_value:
         if name in error.instance or not error.message.startswith(repr(name)):
             continue
