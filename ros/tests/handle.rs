@@ -371,3 +371,72 @@ fn skipped_detail_lists_every_skip_in_order() {
         .unwrap_or_else(|| panic!("{detail:?} lacks {second:?}"));
     assert!(i < j, "{detail:?}: not in order");
 }
+
+fn only(centroid: bool, boundary: bool, non_overlap: bool) -> CompareConfig {
+    CompareConfig {
+        metrics: Metrics {
+            centroid,
+            boundary,
+            non_overlap,
+        },
+        pairing: Pairing::AllPairs,
+    }
+}
+
+fn different_sizes(cfg: &CompareConfig) -> Outcome {
+    handle(
+        &target(vec![dot(1, 0.9, 0, 0)]),
+        &reference(vec![mask_with(7, 0.9, 5, 5, &[(4, 4), (3, 4)])]),
+        cfg,
+    )
+}
+
+#[test]
+fn only_non_overlap_with_different_sizes_publishes_minus_one_and_nan() {
+    let (msg, skipped) = published(different_sizes(&only(false, false, true)));
+    assert!(skipped.is_empty(), "{skipped:?}");
+    assert_eq!(pairs(&msg), vec![(1, 7)]);
+    let c = &msg.comparisons[0];
+    assert_eq!((c.overlap_pixels, c.non_overlap_pixels), (-1, -1));
+    assert_eq!((c.a_pixels, c.b_pixels), (1, 2));
+    for (name, v) in [
+        ("centroid_a.x", c.centroid_a.x),
+        ("centroid_a.y", c.centroid_a.y),
+        ("centroid_b.x", c.centroid_b.x),
+        ("centroid_b.y", c.centroid_b.y),
+        ("centroid_dx", c.centroid_dx),
+        ("centroid_dy", c.centroid_dy),
+        ("centroid_distance", c.centroid_distance),
+        ("boundary_hausdorff", c.boundary_hausdorff),
+        ("boundary_gap", c.boundary_gap),
+    ] {
+        assert!(v.is_nan(), "{name} = {v}, want NaN (metric off)");
+    }
+}
+
+#[test]
+fn boundary_and_non_overlap_without_centroid_with_different_sizes() {
+    let (msg, skipped) = published(different_sizes(&only(false, true, true)));
+    assert!(skipped.is_empty(), "{skipped:?}");
+    let c = &msg.comparisons[0];
+    for (name, v) in [
+        ("centroid_a.x", c.centroid_a.x),
+        ("centroid_b.x", c.centroid_b.x),
+        ("centroid_dx", c.centroid_dx),
+        ("centroid_dy", c.centroid_dy),
+        ("centroid_distance", c.centroid_distance),
+    ] {
+        assert!(v.is_nan(), "{name} = {v}, want NaN (centroid off)");
+    }
+    for (name, v) in [
+        ("boundary_hausdorff", c.boundary_hausdorff),
+        ("boundary_gap", c.boundary_gap),
+    ] {
+        assert!(
+            v.is_finite() && v > 0.0,
+            "{name} = {v}, want a positive distance"
+        );
+    }
+    assert_eq!((c.overlap_pixels, c.non_overlap_pixels), (-1, -1));
+    assert_eq!((c.a_pixels, c.b_pixels), (1, 2));
+}
