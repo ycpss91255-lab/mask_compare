@@ -281,6 +281,7 @@ cmd() {
 
 # rcl_interfaces/msg/Log level of WARN.
 ROS_WARN=30
+ROS_ERROR=40
 
 # start_rosout: record /rosout in the background (unbuffered, so the file
 # is up to date while the recorder runs).

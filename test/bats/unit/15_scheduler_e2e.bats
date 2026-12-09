@@ -203,7 +203,7 @@ wait_status() {
   [ "$(results_for c3)" = 0 ] || { echo "published after STOP"; false; }
 }
 
-@test "CONTINUOUS: a request without an object is not published and not reported, only logged naming the side; the next one still is" {
+@test "CONTINUOUS: a request without an object is not published and not reported, only logged as an ERROR naming the side; the next one still is" {
   start_rosout
   start_node_with
   scenario "[$(cmd CONTINUOUS run2),
@@ -217,7 +217,7 @@ wait_status() {
   [ "$(results_for e2)" = 1 ]
   [ "$(states run2)" = "['STARTED']" ] || { echo "the continuous run was reported as more than STARTED"; false; }
   [ "$(states e1)" = "[]" ]
-  wait_record "${ROS_WARN}" e1 reference
+  wait_record "${ROS_ERROR}" e1 reference
 }
 
 @test "a new CONTINUOUS clears what the earlier run kept: a half pair from run3 never pairs in run4" {
