@@ -69,3 +69,24 @@ setup() {
   [ "${failed}" -eq 0 ]
   [ "${passed}" -gt 0 ]
 }
+
+@test "cargo test ran every mask_compare_ros integration test file (ros/tests/*.rs, more than 0 passed each)" {
+  local f name passed total=0 missing=()
+  for f in "${RS_SRC}"/ros/tests/*.rs; do
+    name="$(basename "${f}")"
+    passed="$(awk -v want="tests/${name}" '
+      /^ *Running / { cur = ($2 == want) }
+      cur && /^test result:/ {
+        for (i = 1; i <= NF; i++) if ($(i + 1) == "passed;") { print $i; exit }
+      }
+    ' "${LOG}")"
+    echo "ros/tests/${name}: [${passed}] passed"
+    if [ -z "${passed}" ] || [ "${passed}" -eq 0 ]; then
+      missing+=("${name}")
+    else
+      total=$((total + passed))
+    fi
+  done
+  echo "# mask_compare_ros integration tests: ${total} passed" >&3
+  [ "${#missing[@]}" -eq 0 ] || { echo "no passing tests from: ${missing[*]}"; grep -E '^ *Running |^test result:' "${LOG}"; false; }
+}

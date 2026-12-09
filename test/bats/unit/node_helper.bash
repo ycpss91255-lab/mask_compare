@@ -25,6 +25,9 @@ TARGET_TOPIC=/t/mask_compare/input/target
 REFERENCE_TOPIC=/t/mask_compare/input/reference
 OUT_TOPIC=/t/mask_compare/output/result
 SEG_TYPE=vision_interfaces/msg/SegmentationResult
+# The scheduler node the integration package talks to (scheduler.node in the
+# repo param file); a test that overrides scheduler.node sets SCHED too.
+SCHED=/pipeline_scheduler
 OUT_TYPE=vision_interfaces/msg/MaskComparisonArray
 NODE_WS="${RS_WS}/node_ws"
 NODE_SRC="${RS_WS}/node_src"
@@ -44,6 +47,8 @@ node_setup() {
   PUB_PID=""
   export ROS_DOMAIN_ID=$(($1 + BATS_TEST_NUMBER))
   export ROS_LOCALHOST_ONLY=1
+  ROSOUT_LOG="${BATS_TEST_TMPDIR}/rosout.yaml"
+  ROSOUT_PID=""
 }
 
 # Call from teardown().
@@ -150,14 +155,25 @@ start_run() {
   start_node ros2 run "${PKG}" "${EXE}" --ros-args -r __ns:=/t "$@"
 }
 
-# Topics listed under "<section>:" of `ros2 node info`, minus the ones
+# All topics listed under "<section>:" of `ros2 node info`, minus the ones
 # every node has.
-node_topics() {
+all_topics() {
   local section="$1" info="$2"
   awk -v want="  ${section}:" '
     /^  [A-Z][A-Za-z ]*:$/ { insec = ($0 == want); next }
     insec && /^    \// { sub(/^ +/, ""); sub(/:.*/, ""); print }
   ' <<<"${info}" | grep -vxE '/parameter_events|/rosout' | sort
+}
+
+# The node's data topics: all_topics minus the scheduler's (${SCHED}/...,
+# created by the integration package).
+node_topics() {
+  all_topics "$1" "$2" | grep -v "^${SCHED}/" || true
+}
+
+# The scheduler topics of a section (${SCHED}/step_command, ...).
+sched_topics() {
+  all_topics "$1" "$2" | grep "^${SCHED}/" || true
 }
 
 # topic_type <section> <topic> <info>: the message type `ros2 node info`
@@ -180,11 +196,12 @@ dump_node_log() {
 }
 
 # wait_for_endpoints: poll `ros2 node info /t/mask_compare` until it shows
-# both subscriptions and the publisher of its own (~30 s). Sets SUBS / PUBS
-# (topic names, sorted, one per line) and INFO (the last node info).
+# both data subscriptions and the data publisher of its own (~30 s). Sets
+# SUBS / PUBS (data topic names, sorted, one per line), SCHED_SUBS /
+# SCHED_PUBS (the scheduler topics) and INFO (the last node info).
 wait_for_endpoints() {
   local info=""
-  SUBS="" PUBS="" INFO=""
+  SUBS="" PUBS="" SCHED_SUBS="" SCHED_PUBS="" INFO=""
   for _ in $(seq 1 15); do
     if ! kill -0 "${NODE_PID}" 2>/dev/null; then
       echo "node exited early"
@@ -194,6 +211,8 @@ wait_for_endpoints() {
     info="$(ros2 node info --no-daemon --spin-time 1 "${NODE}" 2>/dev/null)" || true
     SUBS="$(node_topics Subscribers "${info}")"
     PUBS="$(node_topics Publishers "${info}")"
+    SCHED_SUBS="$(sched_topics Subscribers "${info}")"
+    SCHED_PUBS="$(sched_topics Publishers "${info}")"
     INFO="${info}"
     [[ "$(grep -c . <<<"${SUBS}")" -ge 2 && -n "${PUBS}" ]] && return 0
     sleep 1
@@ -201,5 +220,121 @@ wait_for_endpoints() {
   echo "timed out waiting for ${NODE} endpoints; last info:"
   echo "${info}"
   dump_node_log
+  return 1
+}
+
+# --- scenarios (test/fixtures/mc_tools.py) ---------------------------------
+
+# scenario <steps JSON array> [linger seconds]: play the steps against the
+# running node (default topics of namespace /t, scheduler ${SCHED}) with
+# test/fixtures/mc_tools.py; its JSON report goes to SCENARIO (and the
+# file ${BATS_TEST_TMPDIR}/scenario.out). Fails unless the endpoints matched.
+scenario() {
+  local steps="$1" linger="${2:-2.0}" f="${BATS_TEST_TMPDIR}/scenario.json" wiring=""
+  [[ -z "${SC_WIRING:-}" ]] || wiring="\"wiring\": ${SC_WIRING},"
+  cat >"${f}" <<JSON
+{"sched": "${SCHED}", "target": "${SC_TARGET:-${TARGET_TOPIC}}",
+ "reference": "${SC_REFERENCE:-${REFERENCE_TOPIC}}", "result": "${SC_RESULT:-${OUT_TOPIC}}",
+ ${wiring} "linger": ${linger}, "steps": ${steps}}
+JSON
+  timeout --signal=INT --kill-after=5 120 python3 "${RS_SRC}/test/fixtures/mc_tools.py" "${f}" \
+    >"${BATS_TEST_TMPDIR}/scenario.out" 2>"${BATS_TEST_TMPDIR}/scenario.err" ||
+    { echo "mc_tools.py failed:"; cat "${BATS_TEST_TMPDIR}/scenario.err"; return 1; }
+  SCENARIO="$(cat "${BATS_TEST_TMPDIR}/scenario.out")"
+  q 'r["ready"]' | grep -qx True ||
+    { echo "scenario: node endpoints never matched"; dump_node_log; return 1; }
+}
+
+# q <python expression on r>: evaluate on the last scenario report (r).
+q() {
+  python3 -c 'import json, sys; r = json.loads(sys.argv[2]); print(eval(sys.argv[1]))' "$1" "${SCENARIO}"
+}
+
+# One instance spec for a scenario: <id> <x> <y> [confidence]: a 4x4 mono8
+# mask with one foreground pixel at (x, y).
+dot() {
+  printf '{"id": %s, "confidence": %s, "width": 4, "height": 4, "fg": [[%s, %s]]}' \
+    "$1" "${4:-0.5}" "$2" "$3"
+}
+
+# <id> [confidence]: a 4x4 instance whose mask is rgb8 (invalid, skipped).
+rgb8_instance() {
+  printf '{"id": %s, "confidence": %s, "width": 4, "height": 4, "encoding": "rgb8", "step": 12, "fg": [[0, 0]]}' \
+    "$1" "${2:-0.5}"
+}
+
+# send <port> <request_id> <instance spec>...: one scenario "send" step.
+send() {
+  local port="$1" rid="$2" inst
+  shift 2
+  inst="$(IFS=,; echo "$*")"
+  printf '{"send": {"port": "%s", "request_id": "%s", "instances": [%s]}}' "${port}" "${rid}" "${inst}"
+}
+
+# cmd <ONCE|CONTINUOUS|STOP> <request_id> [timeout_ms] [step]: one "command"
+# step, by default for step mask_compare (scheduler.step of the repo param
+# file).
+cmd() {
+  printf '{"command": {"mode": "%s", "request_id": "%s", "step": "%s", "timeout_ms": %s}}' \
+    "$1" "$2" "${4:-mask_compare}" "${3:-5000}"
+}
+
+# rcl_interfaces/msg/Log level of WARN.
+ROS_WARN=30
+ROS_ERROR=40
+
+# start_rosout: record /rosout in the background (unbuffered, so the file
+# is up to date while the recorder runs).
+start_rosout() {
+  PYTHONUNBUFFERED=1 timeout --signal=INT --kill-after=5 120 \
+    ros2 topic echo --no-daemon /rosout rcl_interfaces/msg/Log \
+    >"${ROSOUT_LOG}" 2>&1 3>&- &
+  ROSOUT_PID=$!
+  sleep 2
+}
+
+stop_rosout() {
+  [[ -n "${ROSOUT_PID}" ]] || return 0
+  kill -INT -- "-${ROSOUT_PID}" 2>/dev/null || kill -INT "${ROSOUT_PID}" 2>/dev/null || true
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    kill -0 "${ROSOUT_PID}" 2>/dev/null || break
+    sleep 0.5
+  done
+  kill -KILL -- "-${ROSOUT_PID}" 2>/dev/null || true
+  ROSOUT_PID=""
+}
+
+# rosout_records <min level>: the recorded /rosout messages from a logger
+# whose name contains mask_compare with level >= <min level>, one per line
+# as "<level> <name> <msg>".
+rosout_records() {
+  python3 -c '
+import sys, yaml
+min_level = int(sys.argv[2])
+for doc in open(sys.argv[1]).read().split("\n---"):
+    try:
+        m = yaml.safe_load(doc)
+    except yaml.YAMLError:
+        continue  # a record cut short by stopping the recorder
+    if not isinstance(m, dict) or "level" not in m:
+        continue
+    if "mask_compare" in str(m.get("name", "")) and int(m["level"]) >= min_level:
+        print(m["level"], m.get("name"), str(m.get("msg")).replace("\n", " "))
+' "${ROSOUT_LOG}" "$1"
+}
+
+wait_record() {
+  local level="$1" recs w
+  shift
+  for _ in $(seq 1 20); do
+    recs="$(rosout_records "${level}")"
+    for w in "$@"; do
+      recs="$(grep -F -- "${w}" <<<"${recs}" || true)"
+    done
+    [[ -n "${recs}" ]] && return 0
+    sleep 1
+  done
+  echo "no record >= level ${level} from mask_compare containing: $*; all mask_compare records:"
+  rosout_records 0
   return 1
 }
