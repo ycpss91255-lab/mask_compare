@@ -457,7 +457,12 @@ COPY ros/Cargo.toml /tmp/cargo-fetch/ros/
 # A locked fetch stores a git dependency by its commit only; crates without
 # a lock of their own that depend on the workspace (test fixtures such as
 # topic_probe) resolve the dependency's tag offline, so generate-lockfile
-# (on the throwaway copy) records the tag refs too.
+# (on the throwaway copy) records the tag refs too. Its only purpose is
+# that offline tag resolution. It resolves against the crates.io index of
+# the moment the image is built, so the image contents (index, fetched
+# crates) change with that index; the workspace build itself stays on
+# Cargo.lock. To be made reproducible later: the fixtures resolve with the
+# workspace's Cargo.lock instead, and this step goes away.
 # Cargo rejects a manifest whose targets have no source file, so every
 # target needs an empty stub here: when you add a bin / example / bench
 # target to a crate, add its stub file to the touch list below.
