@@ -4,6 +4,7 @@
 pub use mask_compare_core;
 pub use rclrs;
 
+pub mod config;
 pub mod logging;
 pub mod params;
 pub mod qos;

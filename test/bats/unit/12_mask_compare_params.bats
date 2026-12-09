@@ -180,7 +180,7 @@ start_fails() {
     param_edit "${REPO_CONFIG}" "${f}" "${p}"
     schema_check "${f}"
     [ "${status}" -eq 1 ] || { echo "accepted without ${p}"; return 1; }
-    grep -q "${p##*.}" <<<"${output}" || { echo "does not name ${p##*.}"; return 1; }
+    grep -qF "${p}" <<<"${output}" || { echo "does not name ${p}"; return 1; }
   done
 }
 
@@ -297,7 +297,10 @@ start_fails() {
 @test "all three metrics off: node fails at start-up and the log names the metrics" {
   start_fails --params-file "$(repo_params)" \
     -p metrics.centroid:=false -p metrics.boundary:=false -p metrics.non_overlap:=false
-  grep -qi 'metric' <<<"${output}" || { echo "log does not mention the metrics"; false; }
+  local p
+  for p in "${METRICS[@]}"; do
+    grep -qF "${p}" <<<"${output}" || { echo "log does not name ${p}"; return 1; }
+  done
 }
 
 @test "any single metric on is enough: the node starts (control for the all-off case)" {
@@ -329,4 +332,9 @@ start_fails() {
   # An integer, not a string like "yes" (rcl's YAML reads yes/no as booleans).
   start_fails --params-file "$(repo_params)" -p metrics.boundary:=1
   grep -qF metrics.boundary <<<"${output}" || { echo "log does not name metrics.boundary"; false; }
+}
+
+@test "a pairing of the wrong type at start: node fails naming pairing" {
+  start_fails --params-file "$(repo_params)" -p pairing:=1
+  grep -qF pairing <<<"${output}" || { echo "log does not name pairing"; false; }
 }
