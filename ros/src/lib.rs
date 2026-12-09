@@ -6,7 +6,9 @@ pub use rclrs;
 
 pub mod config;
 pub mod convert;
+pub mod handle;
 pub mod logging;
+pub mod pairing;
 pub mod params;
 pub mod qos;
 pub mod ready;
