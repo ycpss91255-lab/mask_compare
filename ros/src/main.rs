@@ -112,9 +112,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             qos.profile(),
             |msg: &SegmentationResult| msg.header.request_id.clone(),
             // Every input, ONCE or not; only a running CONTINUOUS keeps it.
-            move |msg: SegmentationResult| {
-                continuous_input(side.clone(), msg, &pairer, &output, &config)
-            },
+            move |msg: SegmentationResult| continuous_input(side, msg, &pairer, &output, &config),
         )?;
     }
 

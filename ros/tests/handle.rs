@@ -252,10 +252,7 @@ fn skips_on_both_sides_are_listed_target_first() {
         &reference(vec![rgb8(6, 0.9), dot(7, 0.9, 3, 0)]),
         &cfg(Pairing::AllPairs),
     ));
-    let got: Vec<(InputPort, u32)> = skipped
-        .iter()
-        .map(|s| (s.side.clone(), s.instance_id))
-        .collect();
+    let got: Vec<(InputPort, u32)> = skipped.iter().map(|s| (s.side, s.instance_id)).collect();
     assert_eq!(got, vec![(InputPort::Target, 2), (InputPort::Reference, 6)]);
 }
 

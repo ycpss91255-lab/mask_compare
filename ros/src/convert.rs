@@ -20,7 +20,7 @@ use ros_env::vision_interfaces::msg::{MaskComparison, SegmentationResult};
 const MONO8: &str = "mono8";
 
 /// Which input a SegmentationResult came from.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum InputPort {
     Target,
     Reference,
@@ -136,7 +136,7 @@ pub fn to_mask_set(side: InputPort, msg: &SegmentationResult) -> (MaskSet, Vec<S
                 mask,
             }),
             Err(reason) => skipped.push(Skipped {
-                side: side.clone(),
+                side,
                 instance_id: inst.instance_id,
                 reason,
             }),
