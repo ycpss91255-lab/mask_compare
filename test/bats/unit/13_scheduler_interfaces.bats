@@ -3,7 +3,8 @@
 # ROS layer:
 #   - pipeline_scheduler_msgs (StepCommand, StepStatus, Wiring, ...): pinned
 #     in interfaces.repos and built into /opt/interfaces/install like the
-#     other interface packages (11_interfaces.bats). Only that package of
+#     other interface packages (11_interfaces.bats), with Rust and Python
+#     bindings (rclpy test tools send StepCommand). Only that package of
 #     the pipeline_scheduler repo is built, not the scheduler itself.
 #   - pipeline_scheduler_step (StepNode, the integration crate): a git
 #     dependency of the ros crate, pinned to the same tag; the image
@@ -74,6 +75,13 @@ print(e.get("type"), e.get("url"), e.get("version"))
   local crate="${IFACE_PREFIX}/${SCHED_MSGS}/share/${SCHED_MSGS}/rust"
   [ -f "${crate}/Cargo.toml" ] || { ls "${IFACE_PREFIX}" 2>&1; false; }
   grep -rq 'StepCommand' "${crate}/src"
+}
+
+@test "Python: pipeline_scheduler_msgs.msg imports (StepCommand, StepStatus)" {
+  # rclpy test tools publish StepCommand and read StepStatus.
+  run python3 -c 'from pipeline_scheduler_msgs.msg import StepCommand, StepStatus; print(StepCommand(), StepStatus())'
+  echo "${output}"
+  [ "${status}" -eq 0 ]
 }
 
 # --- pipeline_scheduler_step ---------------------------------------------------
