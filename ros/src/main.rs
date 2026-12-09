@@ -11,17 +11,12 @@
 use std::process::ExitCode;
 use std::sync::Arc;
 
-use mask_compare_core::{CompareConfig, Metrics, Pairing};
+use mask_compare_core::CompareConfig;
+use mask_compare_ros::config::{METRIC_PARAMS, PAIRING_PARAM};
 use mask_compare_ros::rclrs::*;
 use ros_env::vision_interfaces::msg::{MaskComparisonArray, SegmentationResult};
 
 const NODE_NAME: &str = "mask_compare";
-const METRIC_PARAMS: [&str; 3] = [
-    "metrics.centroid",
-    "metrics.boundary",
-    "metrics.non_overlap",
-];
-const PAIRING_PARAM: &str = "pairing";
 
 fn main() -> ExitCode {
     match run() {
@@ -81,8 +76,9 @@ struct ConfigParams {
     _pairing: MandatoryParameter<Arc<str>>,
 }
 
-/// Comparison settings from `metrics.*` and `pairing`; every error names
-/// the parameter. All metrics off is an error.
+/// Declares `metrics.*` and `pairing` (mandatory) and builds the comparison
+/// settings from their values (mask_compare_ros::config); every error names
+/// the parameter.
 fn compare_config(node: &Node) -> Result<(CompareConfig, ConfigParams), String> {
     let mut metrics = Vec::with_capacity(METRIC_PARAMS.len());
     for name in METRIC_PARAMS {
@@ -92,37 +88,19 @@ fn compare_config(node: &Node) -> Result<(CompareConfig, ConfigParams), String> 
             .map_err(|e| format!("parameter '{name}': {e}"))?;
         metrics.push(param);
     }
-    let selected = Metrics {
-        centroid: metrics[0].get(),
-        boundary: metrics[1].get(),
-        non_overlap: metrics[2].get(),
-    };
-    if !(selected.centroid || selected.boundary || selected.non_overlap) {
-        return Err(format!(
-            "no metric selected: at least one of {} must be true",
-            METRIC_PARAMS.join(", ")
-        ));
-    }
-    let pairing_param = node
+    let pairing = node
         .declare_parameter::<Arc<str>>(PAIRING_PARAM)
         .mandatory()
         .map_err(|e| format!("parameter '{PAIRING_PARAM}': {e}"))?;
-    let pairing = match &*pairing_param.get() {
-        "all_pairs" => Pairing::AllPairs,
-        "best_confidence" => Pairing::BestConfidence,
-        v => {
-            return Err(format!(
-                "parameter '{PAIRING_PARAM}': invalid value '{v}' (expected all_pairs | best_confidence)"
-            ))
-        }
-    };
-    let config = CompareConfig {
-        metrics: selected,
-        pairing,
-    };
+    let config = mask_compare_ros::config::compare_config(
+        metrics[0].get(),
+        metrics[1].get(),
+        metrics[2].get(),
+        &pairing.get(),
+    )?;
     let params = ConfigParams {
         _metrics: metrics,
-        _pairing: pairing_param,
+        _pairing: pairing,
     };
     Ok((config, params))
 }
