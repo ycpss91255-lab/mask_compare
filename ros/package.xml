@@ -8,6 +8,7 @@
   <license>Apache-2.0</license>
 
   <depend>vision_interfaces</depend>
+  <depend>pipeline_scheduler_msgs</depend>
 
   <exec_depend>ros2launch</exec_depend>
 

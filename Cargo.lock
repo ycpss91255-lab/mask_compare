@@ -486,6 +486,7 @@ dependencies = [
  "libc",
  "log",
  "mask_compare_core",
+ "pipeline_scheduler_step",
  "rclrs",
  "ros-env",
 ]
@@ -519,6 +520,15 @@ name = "pin-utils"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "13bee6c73da26345c729282832b60b0363cf3dd9f4bfd81d8551b7a1c889a113"
+
+[[package]]
+name = "pipeline_scheduler_step"
+version = "0.1.0"
+source = "git+https://github.com/ycpss91255-lab/pipeline_scheduler?tag=v0.1.1#bf204e5fc8f4dee7812587b9a2069679ab2cc7f4"
+dependencies = [
+ "rclrs",
+ "ros-env",
+]
 
 [[package]]
 name = "piper"

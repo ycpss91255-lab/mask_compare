@@ -17,6 +17,9 @@ SCHED_MSGS=pipeline_scheduler_msgs
 SCHED_STEP=pipeline_scheduler_step
 SCHED_URL=https://github.com/ycpss91255-lab/pipeline_scheduler
 SCHED_TAG=v0.1.1
+# Commit of tag v0.1.1 in the pipeline_scheduler repo, from a local clone:
+#   git rev-parse 'v0.1.1^{commit}'
+SCHED_SHA=bf204e5fc8f4dee7812587b9a2069679ab2cc7f4
 
 setup() {
   load test_helper
@@ -104,6 +107,18 @@ print("source:", src)
 if not src.startswith("git+" + want_url) or ("tag=" + want_tag) not in src:
     sys.exit("want git+%s?tag=%s" % (want_url, want_tag))
 ' "${SCHED_URL}" "${SCHED_TAG}" <<<"${meta}"
+}
+
+@test "Cargo.lock pins pipeline_scheduler_step to the commit of tag v0.1.1" {
+  local src
+  # The source line of the [[package]] entry named pipeline_scheduler_step.
+  src="$(awk '
+    /^\[\[package\]\]/ { in_pkg = 0 }
+    $0 == "name = \"pipeline_scheduler_step\"" { in_pkg = 1 }
+    in_pkg && /^source = / { sub(/^source = "/, ""); sub(/"$/, ""); print }
+  ' "${RS_SRC}/Cargo.lock")"
+  echo "source: [${src}]"
+  [ "${src}" = "git+${SCHED_URL}?tag=${SCHED_TAG}#${SCHED_SHA}" ]
 }
 
 @test "pipeline_scheduler_step builds offline from the image's pre-fetched sources (--locked)" {

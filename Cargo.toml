@@ -21,3 +21,7 @@ libc = "0.2"
 log = { version = "0.4", features = ["std"] }
 # Generated interface crates of the sourced ROS install (vision_interfaces, ...).
 ros-env = "0.3"
+# Scheduler integration (StepNode); same tag as pipeline_scheduler_msgs in
+# interfaces.repos. The image pre-fetches it (cargo fetch --locked), so
+# builds and tests run offline.
+pipeline_scheduler_step = { git = "https://github.com/ycpss91255-lab/pipeline_scheduler", tag = "v0.1.1" }
