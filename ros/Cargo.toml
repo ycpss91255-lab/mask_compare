@@ -11,6 +11,7 @@ publish.workspace = true
 libc.workspace = true
 log.workspace = true
 mask_compare_core.workspace = true
+pipeline_scheduler_step.workspace = true
 rclrs.workspace = true
 ros-env.workspace = true
 

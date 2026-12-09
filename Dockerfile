@@ -300,15 +300,24 @@ FROM sys AS interfaces
 
 SHELL ["/bin/bash", "-x", "-euo", "pipefail", "-c"]
 
+# Only the listed packages (and what they depend on) are built
+# (--packages-up-to): an imported repo may hold more than interface
+# packages (pipeline_scheduler: the scheduler itself). colcon gets every
+# directory holding a package.xml (--paths, through xargs), not the source
+# root: a repo root with a Cargo workspace (pipeline_scheduler) is taken as
+# one cargo package and colcon does not look below it, so its
+# pipeline_scheduler_msgs would not be found.
 COPY interfaces.repos /tmp/interfaces/interfaces.repos
 RUN mkdir -p /tmp/interfaces/src /opt/interfaces && \
     vcs import --shallow --input /tmp/interfaces/interfaces.repos /tmp/interfaces/src && \
     set +u && source "/opt/ros/${ROS_DISTRO}/setup.bash" && set -u && \
-    COLCON_LOG_PATH=/tmp/interfaces/log colcon build \
-        --base-paths /tmp/interfaces/src \
+    find /tmp/interfaces/src -name package.xml -printf '%h\n' | sort | \
+    COLCON_LOG_PATH=/tmp/interfaces/log xargs colcon build \
+        --packages-up-to vision_interfaces pipeline_scheduler_msgs \
         --build-base /tmp/interfaces/build \
         --install-base /opt/interfaces/install \
-        --event-handlers console_direct+ && \
+        --event-handlers console_direct+ \
+        --paths && \
     rm -rf /tmp/interfaces
 
 ############################## devel-base ##############################
@@ -445,6 +454,15 @@ COPY --chown="${USER}":"${GROUP}" --chmod=0755 "${CONFIG_SRC}" "${CONFIG_DIR}"
 COPY Cargo.toml Cargo.lock /tmp/cargo-fetch/
 COPY core/Cargo.toml /tmp/cargo-fetch/core/
 COPY ros/Cargo.toml /tmp/cargo-fetch/ros/
+# A locked fetch stores a git dependency by its commit only; crates without
+# a lock of their own that depend on the workspace (test fixtures such as
+# topic_probe) resolve the dependency's tag offline, so generate-lockfile
+# (on the throwaway copy) records the tag refs too. Its only purpose is
+# that offline tag resolution. It resolves against the crates.io index of
+# the moment the image is built, so the image contents (index, fetched
+# crates) change with that index; the workspace build itself stays on
+# Cargo.lock. To be made reproducible later: the fixtures resolve with the
+# workspace's Cargo.lock instead, and this step goes away.
 # Cargo rejects a manifest whose targets have no source file, so every
 # target needs an empty stub here: when you add a bin / example / bench
 # target to a crate, add its stub file to the touch list below.
@@ -452,6 +470,7 @@ RUN mkdir -p /tmp/cargo-fetch/core/src /tmp/cargo-fetch/ros/src/bin && \
     touch /tmp/cargo-fetch/core/src/lib.rs /tmp/cargo-fetch/ros/src/lib.rs /tmp/cargo-fetch/ros/src/main.rs \
           /tmp/cargo-fetch/ros/src/bin/node_ready.rs && \
     cargo fetch --locked --manifest-path /tmp/cargo-fetch/Cargo.toml && \
+    cargo generate-lockfile --manifest-path /tmp/cargo-fetch/Cargo.toml && \
     rm -rf /tmp/cargo-fetch && \
     chmod -R a+rwX "${CARGO_HOME}/registry" "${CARGO_HOME}/git"
 
