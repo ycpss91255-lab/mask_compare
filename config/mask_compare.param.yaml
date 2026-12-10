@@ -1,5 +1,3 @@
-# Repo default parameters of mask_compare: every default lives here, not in
-# code.
 /**:
   ros__parameters:
     topics:
@@ -8,7 +6,6 @@
         reference: ~/input/reference
       output:
         result: ~/output/result
-    # Between processing stages: reliable, volatile, keep last.
     qos:
       input:
         target:
@@ -27,16 +24,11 @@
           durability: volatile
           history: keep_last
           depth: 10
-    # What to compute; at least one must be on.
     metrics:
       centroid: true
       boundary: true
       non_overlap: true
-    # all_pairs: every target object x every reference object;
-    # best_confidence: the highest-confidence object of each side.
     pairing: all_pairs
-    # Read by pipeline_scheduler_step's StepNode (pipeline_scheduler
-    # doc/contract.md 5.1). The deployment file sets the step name.
     scheduler:
       step: mask_compare
       node: /pipeline_scheduler

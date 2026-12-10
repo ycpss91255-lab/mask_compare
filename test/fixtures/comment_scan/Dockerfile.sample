@@ -1,0 +1,10 @@
+# syntax=docker/dockerfile:1
+# explanation
+FROM scratch AS base
+# hadolint ignore=DL3006
+FROM base
+# hadolint ignore=DL3006 # reason
+# arch-literal-lint: allow-begin
+ARG X="x86_64"
+# arch-literal-lint: allow-end
+# arch-literal-lint: allow-begin -- reason

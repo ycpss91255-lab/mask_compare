@@ -1,0 +1,3 @@
+# recipe doc
+build:
+    echo "#x" # trailing

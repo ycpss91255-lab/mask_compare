@@ -1,0 +1,8 @@
+# explanation
+key: "value # not a comment"
+url: https://example.com/#anchor
+other: 1 # trailing
+steps:
+  - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567 # v4.1.7
+  - uses: actions/checkout@v4 # v4
+  - uses: actions/checkout@0123456789abcdef0123456789abcdef01234567 # pinned on purpose
