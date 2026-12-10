@@ -11,17 +11,6 @@ on:
 
 jobs:
   merge-group-trust:
-    # The single source of build-worker's merge_group_same_repo. A
-    # merge_group payload names no head repository, so the worker's fork
-    # guard skips the build on a merge-queue run unless the caller passes
-    # 'true' (base#1587; the input defaults to 'false').
-    #
-    # Today this states 'true' outright, as vision_interfaces does: only a
-    # maintainer can put a pull request into the merge queue, so a queued
-    # group is trusted. When ycpss91255-lab/base#2592 ships
-    # merge_group_trust.sh under .base/dist/, replace this job's body with
-    # that check; the build-worker calls read it through `needs` and do
-    # not change.
     runs-on: ubuntu-latest
     timeout-minutes: 2
     permissions: {}
@@ -33,26 +22,13 @@ jobs:
 
   call-docker-build:
     needs: merge-group-trust
-    # The build worker checks out and builds; it pushes no image and
-    # touches no package, so the build call stays read-only. A called
-    # workflow can only narrow this grant, never widen it.
     permissions:
       contents: read
     uses: ycpss91255-lab/base/.github/workflows/build-worker.yaml@v0.43.0-rc9
     with:
       image_name: mask_compare
-      # Run the build on merge-queue runs too; see merge-group-trust.
       merge_group_same_repo: ${{ needs.merge-group-trust.outputs.same_repo }}
-      # D15: amd64 + arm64. base maps each to a native GitHub-hosted runner
-      # (linux/arm64 -> ubuntu-24.04-arm, free for public repos).
       platforms: linux/amd64,linux/arm64
-      # base's build-worker does not read setup.toml: it only gets the
-      # build args passed here. Same BASE_IMAGE as setup.toml [[build.args]]
-      # (the ros_node-rs shared image); without it the worker builds from
-      # the Dockerfile default ubuntu:24.04. APT_MIRROR_UBUNTU as in
-      # setup.toml, so the mirror is not replaced twice (base#2590). TZ
-      # equals the Dockerfile ARG default and APT_MIRROR_DEBIAN has no ARG
-      # in this Dockerfile, so they are not repeated here.
       build_args: |
         BASE_IMAGE=ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base
         APT_MIRROR_UBUNTU=archive.ubuntu.com
@@ -60,13 +36,6 @@ jobs:
   call-release:
     needs: call-docker-build
     if: startsWith(github.ref, 'refs/tags/')
-    # call-release uses softprops/action-gh-release@v2, which needs
-    # contents: write to create a GitHub Release. A called workflow can
-    # only narrow the grant it is handed, and GitHub Actions' default
-    # GITHUB_TOKEN is read-only, so this grant must live here
-    # (release-worker.yaml declaring it upstream is not enough). It sits on
-    # this job rather than at the workflow scope so call-docker-build does
-    # not inherit a write it never uses.
     permissions:
       contents: write
     uses: ycpss91255-lab/base/.github/workflows/release-worker.yaml@v0.43.0-rc9
@@ -74,10 +43,6 @@ jobs:
       archive_name_prefix: mask_compare
 
   gate:
-    # The single required check (ycpss91255-lab/.github#77): a plain job
-    # (no reusable call, no matrix) so the check is named exactly `gate`.
-    # `if: always()` so a failed or cancelled build fails the gate instead
-    # of skipping it (a skipped required check counts as passing).
     name: gate
     if: always()
     needs: [call-docker-build]
@@ -108,7 +73,5 @@ jobs:
           JUST_VERSION: ${{ steps.just-pin.outputs.version }}
         run: ./.base/script/ci/install-just.sh "${JUST_VERSION}"
 
-      # Builds the devel-test image from this checkout (test-tools is built
-      # locally from .base/), then runs test/bats/unit/ and test/bats/repo/.
       - name: just test
         run: just test
