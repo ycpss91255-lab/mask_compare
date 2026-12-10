@@ -1,15 +1,8 @@
-# Interface packages built into the image (Dockerfile stage `interfaces`):
-# vcs import + colcon build into /opt/interfaces/install, which later
-# stages and the test helper source after ROS. Pin every entry to a tag,
-# never a branch or a commit hash.
 repositories:
   vision_interfaces:
     type: git
     url: https://github.com/ycpss91255-lab/vision_interfaces.git
     version: v0.1.0
-  # Only its pipeline_scheduler_msgs package is built (Dockerfile stage
-  # `interfaces`); the integration crate pipeline_scheduler_step is a Cargo
-  # git dependency pinned to the same tag (Cargo.toml).
   pipeline_scheduler:
     type: git
     url: https://github.com/ycpss91255-lab/pipeline_scheduler.git
