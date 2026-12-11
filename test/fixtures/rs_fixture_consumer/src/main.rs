@@ -1,5 +1,3 @@
-// Test fixture: compiles only if Rust bindings for rs_fixture_msgs were
-// generated and are visible to Cargo.
 use ros_env::rs_fixture_msgs::msg::Ping;
 
 fn main() {

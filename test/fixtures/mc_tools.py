@@ -1,45 +1,4 @@
 #!/usr/bin/env python3
-"""Scenario driver for the mask_compare node specs (a fake scheduler and
-data source).
-
-Usage: mc_tools.py <scenario.json>
-
-Plays one scenario against a running mask_compare node and prints, on
-stdout, one JSON document with what it saw:
-
-  {"ready": true|false,                   # endpoints matched before playing
-   "results": [{"request_id", "stamp": [sec, nanosec], "frame_id",
-                "pairs": [[instance_id_a, instance_id_b], ...],
-                "comparisons": [{<every MaskComparison field>}]}, ...],
-   "statuses": [{"request_id", "step", "state", "detail"}, ...]}
-
-state is STARTED / DONE / FAILED / TIMEOUT / SKIPPED. Scenario (JSON):
-
-  {"sched": "/pipeline_scheduler",          # scheduler.node of the node
-   "target": "/t/mask_compare/input/target",
-   "reference": "/t/mask_compare/input/reference",
-   "result": "/t/mask_compare/output/result",
-   "linger": 2.0,                            # seconds to keep listening at the end
-   "steps": [
-     {"command": {"mode": "ONCE"|"CONTINUOUS"|"STOP", "request_id": "r1",
-                  "step": "mask_compare", "timeout_ms": 5000}},
-     {"send": {"port": "target"|"reference", "request_id": "r1",
-               "prompt": "A", "stamp": [sec, nanosec], "frame_id": "cam",
-               "instances": [{"id": 1, "confidence": 0.9,
-                              "width": 4, "height": 4,
-                              "fg": [[x, y], ...],
-                              "encoding": "mono8",      # optional
-                              "step": 4, "data_len": 16  # optional overrides
-                             }, ...]}},
-     {"sleep": 0.5},
-     {"wait_results": {"count": 1, "within": 10}},
-     {"wait_status": {"request_id": "r1", "state": "DONE", "within": 10}}
-   ]}
-
-The driver waits (up to 30 s) until the node subscribes to the two inputs
-and the scheduler's step_command and publishes the result before playing.
-Exit status 0 unless the scenario file is unusable.
-"""
 import json
 import sys
 import time
@@ -74,7 +33,6 @@ FIELDS = ('prompt_name_a', 'instance_id_a', 'prompt_name_b', 'instance_id_b',
 
 
 def jsonable(v):
-    # NaN is not JSON: the specs read it as the string "nan".
     if isinstance(v, float) and v != v:
         return 'nan'
     return v
@@ -188,7 +146,7 @@ def instance(spec):
 
 def main():
     if len(sys.argv) != 2:
-        print(__doc__, file=sys.stderr)
+        print('usage: mc_tools.py <scenario.json>', file=sys.stderr)
         return 2
     with open(sys.argv[1], encoding='utf-8') as f:
         sc = json.load(f)
@@ -198,7 +156,7 @@ def main():
         d.wiring(sc['wiring'])
     ready = d.wait(d.matched, 30)
     if ready:
-        d.spin_for(0.5)  # let discovery settle in both directions
+        d.spin_for(0.5)
         for step in sc.get('steps', []):
             if 'wiring' in step:
                 d.wiring(step['wiring'])

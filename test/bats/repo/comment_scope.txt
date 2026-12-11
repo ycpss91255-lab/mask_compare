@@ -15,3 +15,10 @@ script/lint/
 script/local/
 script/entrypoint.sh
 test/bats/
+test/sh/
+test/fixtures/mc_tools.py
+test/fixtures/param_schema/
+test/fixtures/rs_fixture_consumer/
+test/fixtures/rs_fixture_msgs/
+test/fixtures/topic_probe/
+test/fixtures/vision_interfaces_probe/
