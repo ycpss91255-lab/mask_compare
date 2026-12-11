@@ -1,10 +1,3 @@
-"""Validate ROS 2 param files against their JSON Schema (ros_node-rs#2).
-
-Called by param_schema.sh; see that file for the interface.
-Exit: 0 valid, 1 schema violation (or missing schema in --repo mode),
-2 usage error / missing file / unparsable YAML or JSON / invalid schema.
-"""
-
 import glob
 import json
 import os
@@ -12,7 +5,6 @@ import sys
 
 OK, INVALID, ERROR = 0, 1, 2
 
-# A missing dependency is a tool error (2), not a schema violation (1).
 try:
     import jsonschema
     import yaml
@@ -27,7 +19,6 @@ def err(msg):
 
 
 def load(path, kind):
-    """Return (data, None) or (None, message)."""
     try:
         with open(path, encoding="utf-8") as f:
             if kind == "yaml":
@@ -47,7 +38,6 @@ def field_path(error):
 
 
 def resolve(root, sub):
-    """Follow local $ref ("#/...") of sub inside the schema root."""
     seen = 0
     while isinstance(sub, dict) and str(sub.get("$ref", "")).startswith("#/"):
         node = root
@@ -61,7 +51,6 @@ def resolve(root, sub):
 
 
 def required_leaves(root, sub, prefix):
-    """Dotted names of the required leaf parameters under sub."""
     sub = resolve(root, sub)
     props = sub.get("properties") if isinstance(sub, dict) else None
     req = sub.get("required") if isinstance(sub, dict) else None
@@ -74,9 +63,6 @@ def required_leaves(root, sub, prefix):
 
 
 def missing_params(root, error):
-    """For a "required" error: the missing parameters under ros__parameters
-    (full dotted names, leaves only), e.g. ["topics.output.result"], so a
-    missing parent map still names the parameters it should hold."""
     if error.validator != "required" or not isinstance(error.instance, dict):
         return []
     parts = [str(p) for p in error.absolute_path]
@@ -84,13 +70,6 @@ def missing_params(root, error):
         parts = parts[parts.index("ros__parameters") + 1:]
     props = error.schema.get("properties", {})
     out = []
-    # jsonschema reports one "required" error per missing property, but every
-    # such error carries the whole "required" list (validator_value). Its
-    # message, "'<name>' is a required property", is the only place that says
-    # which property this error is about, so keep the name it starts with;
-    # otherwise each error would list every missing property again. This
-    # depends on jsonschema's message format: if that changes, the extra
-    # "(missing: ...)" text is dropped and the error itself is still printed.
     for name in error.validator_value:
         if name in error.instance or not error.message.startswith(repr(name)):
             continue
