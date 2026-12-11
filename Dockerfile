@@ -146,9 +146,6 @@ RUN cat "${CONFIG_DIR}"/shell/bashrc >> "${HOME}/.bashrc" && \
     "${CONFIG_DIR}"/shell/tmux/setup.sh && \
     sudo rm -rf "${CONFIG_DIR}"
 
-# arch-literal-lint: allow-begin
-# arch-literal-lint: allow-end
-
 WORKDIR "${HOME}/work"
 
 EXPOSE 22
