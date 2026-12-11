@@ -9,3 +9,4 @@ Dockerfile
 core/src/
 core/tests/
 ros/src/
+ros/tests/
