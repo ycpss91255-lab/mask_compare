@@ -207,43 +207,20 @@ ARG BASE_IMAGE="ubuntu:24.04"
 # rather than silently reusing a stale, wrong-version local image.
 ARG TEST_TOOLS_IMAGE
 
-############################## sys ##############################
 # hadolint ignore=DL3006
 FROM ${BASE_IMAGE} AS sys
 
 ARG TZ="Asia/Taipei"
 ARG APT_MIRROR_UBUNTU="tw.archive.ubuntu.com"
 ARG DEBIAN_FRONTEND=noninteractive
-# Re-declared bare so the RUN below can record it: the pre-FROM ARG is
-# FROM-scope only, and without this line ${BASE_IMAGE} expands to the
-# empty string inside the stage and the manifest records nothing.
 ARG BASE_IMAGE
-# The digest BASE_IMAGE resolved to, as the caller supplies it (see the
-# note above `ARG BASE_IMAGE`). This is the ONLY expression both sinks of
-# the record can read -- the file below and the OCI annotation further
-# down -- so a reference that carries its own digest does not fill it by
-# a second route, and unsupplied it leaves both sinks equally empty. That
-# is a record with a blank field, not a broken one, and the build says so
-# by continuing. Defaulted rather than left bare: this stage's SHELL runs
-# with `-u`, and an unsupplied bare ARG is what turns a missing optional
-# record into a failed build.
 ARG BASE_IMAGE_DIGEST=""
 
 SHELL ["/bin/bash", "-x", "-euo", "pipefail", "-c"]
 
-# Every apt layer of this file installs through this helper: each attempt
-# runs a fresh `apt-get update` before the install, so one failed fetch
-# from a skewed mirror is retried rather than final; after the last
-# attempt the layer still fails, base#1602. Stages built FROM sys inherit
-# it; a stage built from a fresh ${BASE_IMAGE} copies it again. The apt
-# config sets `Acquire::Retries "3";` so one transient fetch error is
-# retried inside an attempt.
 COPY --chmod=0755 .base/dist/script/docker/build/apt-retry.sh /usr/local/libexec/base/apt-retry.sh
 COPY .base/dist/script/docker/build/80-base-retries /etc/apt/apt.conf.d/80-base-retries
 
-# tool-pin: unpinned sys-apt-packages -- an apt package names no version
-# here, and the base image it resolves against is itself a moving tag, so
-# there is no bound at all. Recorded so the watch says so every run.
 RUN sed -i "s@archive.ubuntu.com@${APT_MIRROR_UBUNTU}@g" /etc/apt/sources.list || true; \
     /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install-recommends \
         tzdata \
@@ -272,16 +249,6 @@ RUN sed -i "s@archive.ubuntu.com@${APT_MIRROR_UBUNTU}@g" /etc/apt/sources.list |
     } > /usr/local/share/base/base-image.env && \
     dpkg-query -W > /usr/local/share/base/packages.txt
 
-# The reference this image was built FROM, readable via `docker inspect`
-# without unpacking the image. Inherited by every stage below. The digest
-# is `${BASE_IMAGE_DIGEST}` and nothing else -- the same expression the
-# file above records. Not because a LABEL is unable to read a digest out
-# of a reference: it is able to, and a probe label proves it. Because a
-# LABEL cannot BRANCH, so the expression that strips a digest returns the
-# whole reference when there is none to strip, which would put a tag in
-# the field OCI reserves for a digest. One expression, one answer, both
-# sinks. Empty is a truthful "not recorded", which is what a consumer
-# needs to know before trusting the ref as reproducible.
 LABEL org.opencontainers.image.base.name="${BASE_IMAGE}" \
       org.opencontainers.image.base.digest="${BASE_IMAGE_DIGEST}"
 
@@ -290,23 +257,10 @@ ENV LANG="en_US.UTF-8"
 ENV LANGUAGE="en_US:en"
 ENV TZ="${TZ}"
 
-############################## interfaces ##############################
-# mask_compare: interface packages pinned in interfaces.repos (tags only),
-# vcs-imported and colcon-built into /opt/interfaces/install with ROS
-# sourced, so rosidl generates the C, Python and Rust (share/<pkg>/rust,
-# picked up by ros-env) bindings. Later stages copy the install tree; the
-# test helper sources it after ROS. Same layout as ros_node-rs#9.
 FROM sys AS interfaces
 
 SHELL ["/bin/bash", "-x", "-euo", "pipefail", "-c"]
 
-# Only the listed packages (and what they depend on) are built
-# (--packages-up-to): an imported repo may hold more than interface
-# packages (pipeline_scheduler: the scheduler itself). colcon gets every
-# directory holding a package.xml (--paths, through xargs), not the source
-# root: a repo root with a Cargo workspace (pipeline_scheduler) is taken as
-# one cargo package and colcon does not look below it, so its
-# pipeline_scheduler_msgs would not be found.
 COPY interfaces.repos /tmp/interfaces/interfaces.repos
 RUN mkdir -p /tmp/interfaces/src /opt/interfaces && \
     vcs import --shallow --input /tmp/interfaces/interfaces.repos /tmp/interfaces/src && \
@@ -320,26 +274,14 @@ RUN mkdir -p /tmp/interfaces/src /opt/interfaces && \
         --paths && \
     rm -rf /tmp/interfaces
 
-############################## devel-base ##############################
-# mask_compare: BASE_IMAGE is the ros_node-rs template's shared rust-base
-# image (ROS 2 Humble + Rust + rosidl_generator_rs + colcon cargo plugins,
-# CARGO_HOME layout, no user, no entrypoint), so devel-base builds on sys
-# directly; this repo has no rust-base stage of its own.
 FROM sys AS devel-base
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-# hadolint tracks SHELL per stage (the sys stage sets it too).
 SHELL ["/bin/bash", "-x", "-euo", "pipefail", "-c"]
 
-# Interface packages (stage `interfaces`); source after ROS:
-#   source /opt/interfaces/install/setup.bash
 COPY --from=interfaces /opt/interfaces/install /opt/interfaces/install
 
-# devel image user: the account the build is handed (base fills
-# USER_NAME / USER_UID / ... from the host account), as in base's own
-# layout. devel is local only; rust-base, which consumers FROM, has no
-# user. Create user (handle UID/GID conflicts).
 ARG USER_NAME="user"
 ARG USER_GID=1000
 ARG USER_UID=1000
@@ -357,8 +299,6 @@ RUN if getent group "${USER_GID}" >/dev/null; then \
     fi && \
     echo "${USER_NAME} ALL=(ALL) NOPASSWD:ALL" >> /etc/sudoers
 
-# tool-pin: unpinned devel-apt-packages -- same as the sys stage above:
-# unversioned apt packages on a moving base image.
 RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install-recommends \
         -o Dpkg::Options::="--force-confdef" \
         -o Dpkg::Options::="--force-confold" \
