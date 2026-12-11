@@ -495,117 +495,13 @@ RUN cat "${CONFIG_DIR}"/shell/bashrc >> "${HOME}/.bashrc" && \
     "${CONFIG_DIR}"/shell/tmux/setup.sh && \
     sudo rm -rf "${CONFIG_DIR}"
 
-
-# CONVENTION: bake self-built artifacts at an ABSOLUTE /opt/... path,
-# never under $HOME.
-#
-# The `ENV HOME=` line above resolves at BUILD time, so anything this
-# image bakes under $HOME is coupled to the build-time USER_NAME. `just
-# build` injects the local host's user; CI / release bakes `user` (UID
-# 1000). Run a prebuilt / GHCR / `docker save`+`load` image under a
-# different USER_NAME -- or just rebuild with one -- and every $HOME path
-# points at a different, EMPTY home tree: the baked workspace is invisible
-# and the entrypoint's `source` fails. Content at an absolute /opt path is
-# immune, because there is no $HOME indirection to resolve.
-#
-# Three rules:
-#
-# 1. Install self-built artifacts (colcon workspaces, SDKs, compiled
-#    tools) at absolute /opt/<name>. Reserve $HOME for dotfiles and
-#    convenience symlinks.
-# 2. Have the entrypoint / bashrc source the ABSOLUTE path, never `~` or
-#    $HOME. A `~/<name> -> /opt/<name>` convenience symlink created in the
-#    per-user RUN block is fine for interactive discoverability -- it is
-#    the only user-coupled bit and is cheap to recreate -- but nothing may
-#    SOURCE it.
-# 3. Never spell a concrete username into a path. Use ${HOME} /
-#    ${USER_NAME} where a home path is genuinely needed. A shipped
-#    Dockerfile / entrypoint carrying a literal one fails base's
-#    `home-literal` lint, which base runs over this template in its own CI
-#    (a consumer repo has no recipe that runs it).
-#
-# Rule 3 is mechanical and gated; rules 1-2 are a judgement call the lint
-# cannot make for you. Rationale: ADR-00000024.
-#
-# Example (uncomment and adapt):
-#RUN mkdir -p /opt/some_ws && \
-#    <build into /opt/some_ws> && \
-#    sudo chown -R "${USER}":"${GROUP}" /opt/some_ws
-#RUN ln -snf /opt/some_ws "${HOME}/some_ws"
-# then in script/entrypoint.sh:
-#   . /opt/some_ws/install/setup.bash --
-
-# CONVENTION: architecture comes from TARGETARCH, never from a literal.
-#
-# buildx builds THIS ONE file once per `--platform`, and injects TARGETARCH
-# into any stage that declares `ARG TARGETARCH`. A stage that instead writes
-# the architecture into a string builds the SAME artifact for every platform:
-# the wrong binary lands inside every other platform's image variant and says
-# nothing until someone runs it (`Exec format error`). Separate
-# per-architecture Dockerfiles were considered and rejected -- they trade
-# "one place forgotten" for "two files 90% identical, silently drifting".
-#
-# Two rules:
-#
-# 1. Declare `ARG TARGETARCH` in the stage that needs it, with NO default
-#    value. A default SHADOWS BuildKit's auto-injection (moby/buildkit#3403),
-#    which pins every platform to that default -- the failure is invisible
-#    until the wrong-arch image is run. A stage that needs the value declares
-#    its own ARG: it is not inherited across `FROM`.
-# 2. Upstream release assets rarely spell the architecture the way Docker
-#    does, so map TARGETARCH onto the upstream spelling in one `case`, and
-#    let an unknown value FAIL loudly rather than guess.
-#
-# That mapping is the one place a bare architecture literal is legitimate, so
-# it opts out of base's `arch-literal` lint -- run over this template in
-# base's own CI, not by any consumer recipe -- which otherwise refuses one
-# anywhere in a shipped Dockerfile. The region markers sit OUTSIDE the
-# instruction, so a multi-line RUN needs no comments between its
-# continuations, and the reason after `--` is required -- an opt-out without
-# one is an off switch.
-#
-# Example (uncomment and adapt):
-# arch-literal-lint: allow-begin -- a worked example of rule 2 has to show both
-# spellings or it teaches nothing: TARGETARCH says amd64 / arm64, while
-# shellcheck publishes linux.x86_64 / linux.aarch64 and hadolint publishes
-# Linux-x86_64 / Linux-arm64.
-#ARG TARGETARCH
-#RUN case "${TARGETARCH}" in \
-#      amd64) tool_arch="x86_64"  ;; \
-#      arm64) tool_arch="aarch64" ;; \
-#      *) echo "unsupported TARGETARCH: ${TARGETARCH}" >&2; exit 1 ;; \
-#    esac && \
-#    curl -fsSL "https://example.com/tool/v1.0.0/tool.linux.${tool_arch}.tar.gz" \
-#      | tar -xz -C /opt/tool
+# arch-literal-lint: allow-begin
 # arch-literal-lint: allow-end
-#
-# A single line that genuinely needs a literal opts out on its own instead,
-# with the reason on the line:
-#   ARG SC_ARCH="x86_64"  # arch-literal-lint: allow -- <why>
-#
-# Rule 1 is mechanical and gated; deciding WHICH platforms a repo should build
-# is not, and this lint does not pretend to.
-
-# (Optional) Repo-local Dockerfile-internal build helpers. Put any
-# shell helpers that should run during `docker build` under
-# <repo>/script/docker/<name>.sh, then COPY them into a build-time
-# scratch location and RUN them. Cleanup keeps the final image lean.
-# Runtime helpers (entrypoint, ros bringup, ...) stay under
-# <repo>/script/ as before; the two classes are deliberately split.
-#
-# Example (uncomment and adapt):
-#COPY --chmod=0755 script/docker/build_helper.sh /tmp/build_helper.sh
-#RUN /tmp/build_helper.sh && rm /tmp/build_helper.sh
 
 WORKDIR "${HOME}/work"
 
 EXPOSE 22
 
-# base's orchestrator, not the repo's file. It opens the host log tee,
-# SOURCES the repo bringup at /entrypoint.sh, arms the watchdog and execs
-# the CMD. Naming a /usr/local/lib/base/ path here is also the record: the
-# entry point is base's, visible in `docker inspect`, and it updates with
-# the subtree rather than being frozen in a copy this repo owns.
 ENTRYPOINT ["/usr/local/lib/base/entrypoint.sh"]
 CMD ["bash"]
 
