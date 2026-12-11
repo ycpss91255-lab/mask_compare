@@ -1,8 +1,5 @@
-//! Error reported when a comparison cannot be made (the ROS layer reports FAILED).
-
 use std::fmt;
 
-/// Which side an error refers to.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Side {
     A,
@@ -10,16 +7,10 @@ pub enum Side {
     Both,
 }
 
-/// Why a comparison failed (the ROS layer reports FAILED).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CompareError {
-    /// No object (after dropping 0-pixel instances) on `side`.
-    /// `labels` = `MaskSet.label` of the empty side(s), A before B.
     NoObjects { side: Side, labels: Vec<String> },
-    /// An A and a B object differ in `(width, height)`; only checked when
-    /// `non_overlap` is selected.
     SizeMismatch { a: (u32, u32), b: (u32, u32) },
-    /// All `Metrics` flags are false.
     NoMetricSelected,
 }
 
