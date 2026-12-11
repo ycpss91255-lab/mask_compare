@@ -375,97 +375,22 @@ RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install
     rm -rf /var/lib/apt/lists/* && \
     dpkg-query -W > /usr/local/share/base/packages.txt
 
-############################## devel ##############################
 FROM devel-base AS devel
 
 ARG USER="${USER_NAME}"
 ARG GROUP="${USER_GROUP}"
 ARG ENTRYPOINT_FILE="script/entrypoint.sh"
 ARG CONFIG_DIR="/tmp/config"
-# Layered config/ override (template#254): two sequential COPYs into
-# /tmp/config/. The first brings .base/dist/config/ defaults; the
-# second overlays <repo>/config/ on top. File-level merge -- files in
-# <repo>/config/ replace same-path files in /tmp/config/; files only
-# in .base/dist/config/ stay; files only in <repo>/config/ are added.
-# Mental model is the same as setup.toml section-replace, just at
-# file granularity. <repo>/config/ becomes opt-in (init.sh seeds an
-# empty .gitkeep for new repos, not the full tree); existing repos
-# with a full <repo>/config/ snapshot from earlier seed continue to
-# work (their copy overrides every template default, identical to
-# pre-v0.22.0 behaviour). Trim <repo>/config/ files that match
-# template default to start receiving template-side improvements.
 ARG CONFIG_SRC="config"
 
-# Add your application-specific packages here. Keep the trailing
-# dpkg-query: it rewrites the reproducibility manifest so YOUR packages
-# and their versions are recorded too (see the BASE_IMAGE note at the top).
-# RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install-recommends \
-#         your-package \
-#         && \
-#     apt-get clean && \
-#     rm -rf /var/lib/apt/lists/* && \
-#     dpkg-query -W > /usr/local/share/base/packages.txt
-
-# The repo's BRINGUP -- not the container ENTRYPOINT. base's orchestrator
-# (below) is, and it SOURCES this file, so it holds only the repo's own
-# bringup: env for the workload, an overlay to source, a directory to
-# create. No `exec`, and none of base's plumbing; the file's own header
-# says so. Everything base needs is already wired by the orchestrator, so
-# a repo opting into [logging] local_path or [lifecycle] watchdog_check
-# adds nothing here.
 COPY --chmod=0755 "./${ENTRYPOINT_FILE}" "/entrypoint.sh"
-# base's container-side runtime helpers AND the orchestrator that sources
-# them, in one directory:
-#
-#   entrypoint.sh   the container ENTRYPOINT (see the bottom of this stage)
-#   logging.sh      host-side log tee            ([logging] local_path)
-#   watchdog.sh     single-service watchdog      ([lifecycle] watchdog_check)
-#   logrotate.sh    shared rotate/prune primitives
-#
-# Each feature is a no-op until its knob is set, so the whole set is safe
-# to carry unconditionally -- a repo that has opted into neither is
-# unaffected. The in-image path (vs the bind-mounted .base) avoids two
-# failure modes: build-time smoke crashes when $USER is unset, and
-# multi-repo workspaces where WS_PATH is the workspace parent rather than
-# the repo root.
-#
-# The DIRECTORY, not a file list. The files depend on each other (logging
-# and watchdog both source logrotate.sh from this same in-image dir, and
-# the orchestrator sources both), and a hand-written list is one more
-# thing that can fall out of agreement with what base ships -- which it
-# did twice, each time costing every consumer repo a Dockerfile edit. The
-# directory holds only files that belong here, and base asserts that from
-# the directory itself rather than from a list of names. It is also what
-# makes the orchestrator arrive on a subtree pull with no Dockerfile edit
-# at all.
 COPY --chmod=0755 .base/dist/script/docker/runtime/ /usr/local/lib/base/
-# Layer 1: .base/dist/config/ defaults (subtree-managed, updates with
-# .base/dist/script/base/upgrade.sh).
 COPY --chown="${USER}":"${GROUP}" --chmod=0755 .base/dist/config "${CONFIG_DIR}"
-# Layer 2: <repo>/config/ overrides (per-repo, survives subtree
-# pull). Files here overlay matching paths from layer 1.
 COPY --chown="${USER}":"${GROUP}" --chmod=0755 "${CONFIG_SRC}" "${CONFIG_DIR}"
 
-# mask_compare: pre-fetch the Cargo workspace's crates into ${CARGO_HOME}
-# so `just test` can run cargo offline (CARGO_NET_OFFLINE). Manifests and
-# lock only, with stub sources, so editing code does not re-fetch. Runs
-# as root; what it adds to registry/ is then reopened to any uid (the
-# CARGO_HOME layout comes from the ros_node-rs rust-base image).
 COPY Cargo.toml Cargo.lock /tmp/cargo-fetch/
 COPY core/Cargo.toml /tmp/cargo-fetch/core/
 COPY ros/Cargo.toml /tmp/cargo-fetch/ros/
-# A locked fetch stores a git dependency by its commit only; crates without
-# a lock of their own that depend on the workspace (test fixtures such as
-# topic_probe) resolve the dependency's tag offline, so generate-lockfile
-# (on the throwaway copy) records the tag refs too. Its only purpose is
-# that offline tag resolution. It resolves against the crates.io index of
-# the moment the image is built, so the image contents (index, fetched
-# crates) change with that index; the workspace build itself stays on
-# Cargo.lock. To be made reproducible later: the fixtures resolve with the
-# workspace's Cargo.lock instead, and this step goes away.
-# Cargo rejects a manifest whose targets have no source file, so every
-# target needs an empty stub here: when you add a bin / example / bench
-# target to a crate, add its stub file to the touch list below.
 RUN mkdir -p /tmp/cargo-fetch/core/src /tmp/cargo-fetch/ros/src/bin && \
     touch /tmp/cargo-fetch/core/src/lib.rs /tmp/cargo-fetch/ros/src/lib.rs /tmp/cargo-fetch/ros/src/main.rs \
           /tmp/cargo-fetch/ros/src/bin/node_ready.rs && \
@@ -476,16 +401,8 @@ RUN mkdir -p /tmp/cargo-fetch/core/src /tmp/cargo-fetch/ros/src/bin && \
 
 USER "${USER}"
 
-# WORKDIR is a Docker directive: it interpolates build-time ARG / ENV
-# only, not shell-time $HOME. Without this explicit ENV, the
-# `WORKDIR "${HOME}/work"` below silently collapses to /work (BuildKit
-# emits `WARN: UndefinedVar`) and `docker inspect` reports the wrong
-# WorkingDir.
 ENV HOME="/home/${USER_NAME}"
 
-# Setup shell, terminator, tmux. The bashrc append picks up the
-# bashrc.d bootstrap loop (template#254) which sources any *.sh
-# drop-ins under ~/.bashrc.d/ at interactive shell start.
 RUN cat "${CONFIG_DIR}"/shell/bashrc >> "${HOME}/.bashrc" && \
     chown "${USER}":"${GROUP}" "${HOME}/.bashrc" && \
     mkdir -p "${HOME}/.bashrc.d" && \
