@@ -1,18 +1,4 @@
 #!/usr/bin/env bats
-# mask_compare #1, ROS layer, cycle 5: the node runs under the pipeline
-# scheduler through pipeline_scheduler_step (pipeline_scheduler
-# doc/contract.md 5.1):
-#   - StepNode::new reads scheduler.step, scheduler.node,
-#     scheduler.wiring.enabled and scheduler.input_buffer (all mandatory,
-#     no default in code); a missing one, scheduler.input_buffer < 1 or a
-#     relative scheduler.node fails start-up with a non-zero exit code and
-#     a log naming the parameter;
-#   - the node subscribes <scheduler.node>/step_command and
-#     <scheduler.node>/wiring and publishes <scheduler.node>/step_status;
-#   - its data ports go through the package (paired inputs target and
-#     reference, output result), so the data topics stay as in 06.
-# The ONCE / CONTINUOUS behaviour end to end is cycle 6; the log paths are
-# 09_logging. Node helpers: node_helper.bash.
 
 SCHED_PARAMS=(scheduler.step scheduler.node scheduler.wiring.enabled scheduler.input_buffer)
 
@@ -25,7 +11,6 @@ setup_file() {
 setup() {
   load test_helper
   load node_helper
-  # 07 uses 171..186; this file stays below 09's 201.
   node_setup 186
 }
 
@@ -33,9 +18,6 @@ teardown() {
   node_teardown
 }
 
-# param_drop <in> <out> <dotted.name>: copy a param file without one
-# parameter; parent maps left empty are removed too (rcl's YAML parser
-# rejects an empty map).
 param_drop() {
   python3 -c '
 import sys, yaml
@@ -54,8 +36,6 @@ yaml.safe_dump(d, open(sys.argv[2], "w"))
 ' "$@"
 }
 
-# start_fails <ros args...>: `ros2 run` the node in /t under a timeout; the
-# node must exit by itself with a non-zero code (bats `run`: status, output).
 start_fails() {
   require_build || return 1
   run timeout --signal=INT --kill-after=5 30 ros2 run "${PKG}" "${EXE}" --ros-args -r __ns:=/t "$@"
@@ -66,15 +46,12 @@ start_fails() {
     { echo "node did not exit by itself (timeout: exit ${status})"; return 1; }
 }
 
-# --- start-up ----------------------------------------------------------------------
-
 @test "a param file without a scheduler.* parameter: node fails naming it" {
   require_build
   local params p f n=0
   params="$(repo_params)"
   for p in "${SCHED_PARAMS[@]}"; do
     n=$((n + 1))
-    # Neutral file name: the log must name the parameter, not the file.
     f="${BATS_TEST_TMPDIR}/case_${n}.param.yaml"
     param_drop "${params}" "${f}" "${p}"
     echo "--- without ${p}"
@@ -92,8 +69,6 @@ start_fails() {
   start_fails --params-file "$(repo_params)" -p scheduler.node:=pipeline_scheduler
   grep -qF scheduler.node <<<"${output}" || { echo "log does not name scheduler.node"; false; }
 }
-
-# --- scheduler endpoints ---------------------------------------------------------
 
 @test "the node subscribes /pipeline_scheduler/step_command and /wiring and publishes /step_status" {
   start_run --params-file "$(repo_params)"
@@ -131,7 +106,6 @@ start_fails() {
   echo "scheduler subscriptions: [${SCHED_SUBS//$'\n'/ }] publications: [${SCHED_PUBS}]"
   [ "${SCHED_SUBS}" = "$(printf '%s\n' /x/sched/step_command /x/sched/wiring)" ]
   [ "${SCHED_PUBS}" = /x/sched/step_status ]
-  # Nothing left under the default scheduler name.
   [ -z "$(all_topics Subscribers "${INFO}" | grep '^/pipeline_scheduler/' || true)" ]
 }
 
