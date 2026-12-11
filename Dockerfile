@@ -609,33 +609,14 @@ EXPOSE 22
 ENTRYPOINT ["/usr/local/lib/base/entrypoint.sh"]
 CMD ["bash"]
 
-############################## devel-test ##############################
-# Resolves to test-tools:<base-version> (local build.sh) or ghcr.io/.../test-tools:vX.Y.Z (CI).
 # hadolint ignore=DL3006
 FROM ${TEST_TOOLS_IMAGE} AS test-tools-stage
 
 FROM devel AS devel-test
 
-# DL3066 ("non-numeric user-id may not be resolvable by host system", new
-# in hadolint 2.13) asks for a numeric uid so a host / orchestrator can
-# resolve the identity a container RUNS as. Neither half applies to this
-# line. `root` is the one name every image resolves by definition, and this
-# is a BUILD-time hop inside a discarded `-test` stage -- it exists so the
-# COPYs below can write into /usr/local/bin and /lint, and the stage drops
-# back to the unprivileged user before it runs anything. The identity this
-# image actually ships with is `USER "${USER}"` at the end of devel and of
-# devel-test, and DL3066 still guards both. Silenced HERE rather than in
-# dist/.hadolint.yaml on purpose: an entry in the config would switch the
-# rule off for every downstream repo's real runtime USER too, which is the
-# case it is worth having. The pragma sits directly above the instruction
-# because hadolint binds it to the NEXT line, not the next instruction.
 # hadolint ignore=DL3066
 USER root
 
-# ros_node-rs: script/lint/param_schema.sh validates config/*.param.yaml
-# against schema/*.schema.json (draft-07). python3-jsonschema (3.2.0 on
-# Ubuntu 22.04) is test-only, so it lives here and not in devel; PyYAML
-# already comes with the ROS base image.
 RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install-recommends \
         python3-jsonschema \
         && \
@@ -643,44 +624,24 @@ RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install
     rm -rf /var/lib/apt/lists/* && \
     dpkg-query -W > /usr/local/share/base/packages.txt
 
-# Lint tools (from pre-built test-tools image; see TEST_TOOLS_IMAGE at top)
 COPY --from=test-tools-stage /usr/local/bin/shellcheck /usr/local/bin/shellcheck
 COPY --from=test-tools-stage /usr/local/bin/hadolint /usr/local/bin/hadolint
 
-# Lint: ShellCheck (.sh) + Hadolint (Dockerfile)
 COPY .hadolint.yaml /lint/.hadolint.yaml
 COPY Dockerfile /lint/Dockerfile
-# the seven user-facing wrappers live under <repo>/script/;
-# pull them in via that directory (BuildKit follows the ../.base/...
-# symlinks since the target sits inside the build context).
 COPY script/*.sh /lint/
-# Helpers sourced by the wrappers. Must sit next to them so
-# build.sh / run.sh / exec.sh / stop.sh / setup.sh can source _lib.sh
-# (which in turn sources i18n.sh); setup.sh also sources _tui_conf.sh.
-# removing these used to be compensated by inline
-# `_detect_lang` fallbacks in every script — now the canonical
-# definition lives once in i18n.sh.
-# all libs (including _lib.sh, i18n.sh, _tui_conf.sh) now live
-# under lib/. Single COPY preserves the directory structure.
 COPY .base/dist/script/docker/lib /lint/lib
 COPY .base/dist/script/docker/wrapper /lint/wrapper
 RUN shellcheck -S warning /lint/wrapper/*.sh /lint/lib/*.sh
 WORKDIR /lint
 RUN hadolint Dockerfile
 
-# Bats (from pre-built test-tools image; see TEST_TOOLS_IMAGE at top)
 COPY --from=test-tools-stage /opt/bats /opt/bats
 COPY --from=test-tools-stage /usr/lib/bats /usr/lib/bats
 RUN ln -sf /opt/bats/bin/bats /usr/local/bin/bats
 
 ENV BATS_LIB_PATH="/usr/lib/bats"
 
-# Smoke test (build-verification type). Per-stage selective COPY: only
-# the shared baseline + THIS stage's own specs, from both the template
-# (.base/dist/test/bats/smoke/) and the repo (test/bats/smoke/). No
-# whole-tree COPY, so the ephemeral -test image stays small and picks up
-# exactly the specs that apply to devel-test. Adding a stage = a folder
-# under smoke/<stage>/ + an analogous COPY block (see runtime-test).
 COPY .base/dist/test/bats/smoke/shared/     /smoke_test/
 COPY .base/dist/test/bats/smoke/devel-test/ /smoke_test/
 COPY test/bats/smoke/shared/                /smoke_test/
