@@ -1,11 +1,4 @@
 #!/usr/bin/env bats
-# Issue #1 (first slice): CI builds the same image as `just build`.
-# base's build-worker does not read setup.toml; it only gets the build
-# args passed in `with.build_args` (multi-line KEY=VALUE string). Without
-# BASE_IMAGE there, CI builds FROM the Dockerfile default (ubuntu:24.04,
-# not Humble) and the ROS 2 / Rust layers cannot install. So every
-# build-worker call must pass BASE_IMAGE, with the same value as the
-# `[[build.args]] key = "BASE_IMAGE"` entry in setup.toml.
 
 setup() {
   load test_helper
@@ -13,14 +6,12 @@ setup() {
 
 BUILD_WORKER_SEL='.jobs | to_entries | map(select((.value.uses // "") | test("^ycpss91255-lab/base/\\.github/workflows/build-worker\\.ya?ml@")))'
 
-# BASE_IMAGE value from setup.toml [[build.args]].
 setup_base_image() {
   yq -p toml -o yaml \
     '[.build.args[] | select(.key == "BASE_IMAGE") | .value] | .[0] // ""' \
     "${RS_SRC}/setup.toml"
 }
 
-# BASE_IMAGE values (one per line) in with.build_args of <job> in <file>.
 job_base_images() {
   local f="$1" job="$2"
   yq ".jobs.\"${job}\".with.build_args // \"\" | split(\"\\n\") | map(trim)

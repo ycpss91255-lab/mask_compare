@@ -1,9 +1,4 @@
 #!/usr/bin/env bats
-# Repo-level checks of the ROS package and its code (test-tools image,
-# repo mounted read-only): no parameter default written in code, the ROS
-# package / ros crate mask_compare_ros (ament_cargo) with the executable
-# mask_compare, and what cargo ament-build installs to share/ (the end to
-# end install check is test/bats/unit/06_mask_compare_node.bats).
 
 setup() {
   load test_helper

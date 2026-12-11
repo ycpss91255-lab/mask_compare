@@ -1,7 +1,4 @@
 #!/usr/bin/env bats
-# Issue #1 (first slice): the repo exposes `just test`, `just lint` and
-# `just build` as top-level recipes (not only the `docker::build` module
-# recipe that base ships).
 
 setup() {
   load test_helper
