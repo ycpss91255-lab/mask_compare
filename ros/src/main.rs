@@ -50,11 +50,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let config = Arc::new(config);
 
     let step = StepNode::new(&node)?;
-    let capacity = node
-        .use_undeclared_parameters()
-        .get::<i64>(PARAM_INPUT_BUFFER)
-        .and_then(|v| usize::try_from(v).ok())
-        .and_then(NonZeroUsize::new)
+    let capacity = NonZeroUsize::new(step.input_buffer())
         .ok_or_else(|| format!("parameter '{PARAM_INPUT_BUFFER}': not an integer >= 1"))?;
     let pairer: SharedPairer = Arc::new(Mutex::new(Pairer::new(capacity)));
 
