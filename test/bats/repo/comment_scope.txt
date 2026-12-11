@@ -8,3 +8,4 @@ config/
 Dockerfile
 core/src/
 core/tests/
+ros/src/
