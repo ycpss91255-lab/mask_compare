@@ -26,3 +26,5 @@ target/
 
 # cargo home of the old interim runner (local only)
 .cargo-home/
+
+__pycache__/
