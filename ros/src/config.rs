@@ -1,20 +1,12 @@
-//! Comparison settings from the node's parameters `metrics.*` and
-//! `pairing`. The node declares the parameters (mandatory, no default in
-//! code) and hands their values here; every error names the parameter.
-
 use mask_compare_core::{CompareConfig, Metrics, Pairing};
 
-/// The `metrics.*` parameters, in the order [`compare_config`] takes them.
 pub const METRIC_PARAMS: [&str; 3] = [
     "metrics.centroid",
     "metrics.boundary",
     "metrics.non_overlap",
 ];
-/// The pairing parameter: `all_pairs` or `best_confidence`.
 pub const PAIRING_PARAM: &str = "pairing";
 
-/// Comparison settings from the parameter values. All metrics off, or a
-/// pairing other than `all_pairs` / `best_confidence`, is an error.
 pub fn compare_config(
     centroid: bool,
     boundary: bool,
