@@ -97,7 +97,7 @@ CONTINUOUS 的配對：
 
 預設值只寫在 `config/mask_compare.param.yaml`，並以 `schema/mask_compare.schema.json` 驗證；程式內不寫預設值（D46、D50）。行為上的選擇都可以調整，**預設輸出所有能提供的資料**（D35、D38）。
 
-參數分層，後者優先：repo 的參數檔 < 部署參數檔（launch 參數 `deploy_param_file`，預設不用）< 啟動時的 `-p`。任何參數缺少或值不合法時，node 啟動失敗（非 0 結束碼），log 寫出參數名稱。
+參數分層，後者優先：repo 的參數檔 < 部署參數檔（launch 參數 `deploy_param_file`，預設不用）< 啟動時的 `-p`。任何參數缺少或值不合法時，node 啟動失敗（非 0 結束碼），log 寫出參數名稱。帶 node 名稱前綴的 `-p <node>:<name>:=<value>` 對 node 無效，請用不帶前綴的 `-p` 或部署參數檔，見 [doc/node-spec.md](doc/node-spec.md)「參數分層」。
 
 | 參數 | 意義 | 可選值 | 預設 |
 |---|---|---|---|
@@ -115,6 +115,8 @@ CONTINUOUS 的配對：
 | `scheduler.input_buffer` | 每個 port 保留的 `request_id` 數 | ≥ 1 的整數 | 10 |
 
 三種量法至少要選一種，全部關閉時 node 啟動失敗。`scheduler.*` 由 `pipeline_scheduler_step` 讀取。
+
+`topics.*` 的值原樣交給 rcl：remap `-r ~/input/<port>:=...` 只在參數維持預設值時生效，`-p` 優先於 `-r`，見 [doc/node-spec.md](doc/node-spec.md)「topic 名稱覆蓋」。
 
 ### 量法
 
@@ -154,11 +156,15 @@ CONTINUOUS 的配對：
 
 ## 狀態
 
-純 Rust 核心 crate `mask_compare_core`（`core/`）與 ROS 2 外層 ROS 套件／crate `mask_compare_ros`（`ros/`）。執行檔 `mask_compare` 以 `ros2 launch mask_compare_ros mask_compare.launch.xml` 或 `ros2 run mask_compare_ros mask_compare` 啟動；另有健康檢查 `node_ready <node 完整名稱>`：node 初始化完成後寫就緒檔（`$ROS_NODE_READY_DIR`，未設定時為 `/tmp/ros_node_ready`），正常結束時刪除。
+純 Rust 核心 crate `mask_compare_core`（`core/`）與 ROS 2 外層 ROS 套件／crate `mask_compare_ros`（`ros/`）。執行檔 `mask_compare` 以 `ros2 launch mask_compare_ros mask_compare.launch.xml` 或 `ros2 run mask_compare_ros mask_compare` 啟動；另有健康檢查 `node_ready <node 完整名稱>`：node 初始化完成後寫就緒檔（`$ROS_NODE_READY_DIR`，未設定時為 `/tmp/ros_node_ready`），正常結束時刪除。就緒檔名是 node 完整名稱去掉開頭的 `/`、其餘 `/` 換成 `.`（`/t/mask_compare` → `t.mask_compare`），內容是 `<pid> <starttime>`，PID 被別的行程重用時不算就緒。`node_ready` 回傳 0 表示就緒、1 表示未就緒、2 表示用法錯誤，細節見 [doc/node-spec.md](doc/node-spec.md)「就緒與健康檢查」。
+
+收到第一個 SIGINT 或 SIGTERM 時 node 正常結束並刪除就緒檔；同一種信號收到第二次時走預設動作，可以強制中斷卡住的 node。
+
+核心的 `log` 記錄轉送到 node 的 ROS logger（rosout），等級對應 trace／debug → DEBUG、info → INFO、warn → WARN、error → ERROR。是否印出由 `--ros-args --log-level` 決定，不看 `RUST_LOG`；rosout 記錄的檔案與行號指向轉送模組，不是產生 log 的位置。見 [doc/node-spec.md](doc/node-spec.md)「log」。
 
 基礎設施來自 [ros_node-rs](https://github.com/ycpss91255-lab/ros_node-rs) 範本，映像以它的共用映像 `ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base` 為基底。介面套件在 `interfaces.repos` 以 tag 固定（vision_interfaces v0.1.0、pipeline_scheduler v0.1.1 的 `pipeline_scheduler_msgs`），建置在映像裡；整合套件 `pipeline_scheduler_step` 是 Cargo 的 git 依賴，tag v0.1.1。
 
-所有指令都在 Docker 容器內執行，主機只需要 `just` 與 `docker`：
+所有指令都在 Docker 容器內執行，主機只需要 `just` 與 `docker`。`mask_compare_ros` 建置時需要已 source 的 ROS 環境（`ROS_DISTRO`、`AMENT_PREFIX_PATH`），容器內已設定好：
 
 ```sh
 just test    # 建 devel-test 映像，跑 test/bats/ 的 unit、repo、image 測試（含 cargo test --workspace）
