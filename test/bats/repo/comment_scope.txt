@@ -10,3 +10,6 @@ core/src/
 core/tests/
 ros/src/
 ros/tests/
+script/hooks/
+script/lint/
+script/local/
