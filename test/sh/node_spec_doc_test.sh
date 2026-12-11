@@ -1,7 +1,4 @@
 #!/bin/sh
-# Checks the structure of doc/node-spec.md (ros_node-rs#2).
-# Run: docker run --rm -v "$PWD":/w -w /w alpine:3.20 sh test/sh/node_spec_doc_test.sh
-# POSIX sh + busybox grep/awk only.
 
 DOC="${DOC:-doc/node-spec.md}"
 failures=0
@@ -11,8 +8,6 @@ fail() {
 	failures=$((failures + 1))
 }
 
-# Print the body of section "## <title>" (lines after the heading up to the
-# next "## " heading), each prefixed with its line number in the document.
 section() {
 	awk -v want="## $1" '
 		/^## / { insec = ($0 == want); next }
@@ -24,14 +19,12 @@ has_heading() {
 	grep -qxF "## $1" "$DOC"
 }
 
-# --- 1. file exists -------------------------------------------------------
 if [ ! -f "$DOC" ]; then
 	fail "$DOC does not exist"
 	echo "FAILED: $failures check(s) failed"
 	exit 1
 fi
 
-# --- 2 & 3. required sections, each with a 我們不同的地方 line -------------
 SECTIONS='topic 命名
 topic 名稱覆蓋
 node 名稱
@@ -63,7 +56,6 @@ echo "$SECTIONS" | {
 }
 failures=$((failures + $?))
 
-# --- 4. external references -----------------------------------------------
 has_heading '採用的外部規範' || fail "missing heading '## 採用的外部規範'"
 
 for url in \
@@ -77,13 +69,11 @@ for url in \
 	grep -qF "$url" "$DOC" || fail "missing link $url"
 done
 
-# --- 5. topic override layers mentioned in order ---------------------------
 OVR='topic 名稱覆蓋'
 if has_heading "$OVR"; then
 	body=$(section "$OVR")
 	prev=0
 	prev_tok=''
-	# token|grep mode|pattern
 	for spec in \
 		'~/input/<port>|F|~/input/<port>' \
 		'topics.input.<port>|F|topics.input.<port>' \
@@ -118,7 +108,6 @@ else
 	fail "cannot check override order: missing heading '## $OVR'"
 fi
 
-# --- 6. lifecycle section has a YYYY-MM-DD date ----------------------------
 LC='生命週期'
 if has_heading "$LC"; then
 	section "$LC" | cut -d: -f2- | grep -qE '(^|[^0-9])[0-9]{4}-[0-9]{2}-[0-9]{2}([^0-9]|$)' ||
@@ -127,15 +116,12 @@ else
 	fail "cannot check lifecycle date: missing heading '## $LC'"
 fi
 
-# --- 7. StepCommand / StepStatus marked out of scope -----------------------
 for sym in StepCommand StepStatus; do
 	grep -qF "$sym" "$DOC" || { fail "$sym not mentioned"; continue; }
 	grep -F "$sym" "$DOC" | grep -qF '不在本規範範圍' ||
 		fail "$sym not marked out of scope (no line with both '$sym' and '不在本規範範圍')"
 done
 
-# --- 8. -p beats -r; remap only applies while the param keeps its default ---
-# Decision recorded on ros_node-rs#2 (Q1, Q2).
 if has_heading "$OVR"; then
 	ovr_body=$(section "$OVR" | cut -d: -f2-)
 	printf '%s\n' "$ovr_body" |
@@ -153,7 +139,6 @@ else
 	fail "cannot check -p/-r precedence: missing heading '## $OVR'"
 fi
 
-# --- 9. param file example carries the topic default ~/input/ ---------------
 PRM='參數'
 if has_heading "$PRM"; then
 	section "$PRM" | cut -d: -f2- |
@@ -164,9 +149,6 @@ else
 	fail "cannot check param example: missing heading '## $PRM'"
 fi
 
-# --- 10. 待確認 has no open item (Q6 decided on ros_node-rs#1) -------------
-# The section may stay (e.g. saying nothing is open) or go, but it must not
-# list any item.
 TBD='待確認'
 if has_heading "$TBD"; then
 	items=$(section "$TBD" | cut -d: -f2- | grep -E '^[[:space:]]*([0-9]+\.|[-*+])[[:space:]]')
@@ -175,7 +157,6 @@ if has_heading "$TBD"; then
 		fail "section '## $TBD' should list no open item (Q6 is decided), has $n_items: $items"
 fi
 
-# --- 11. readiness section records the Q6 decision --------------------------
 RDY='就緒與健康檢查'
 if has_heading "$RDY"; then
 	rdy_body=$(section "$RDY" | cut -d: -f2-)
@@ -192,9 +173,6 @@ else
 	fail "cannot check readiness decision: missing heading '## $RDY'"
 fi
 
-# --- 12. healthcheck example sources ROS before node_ready -------------------
-# node_ready links ROS shared libraries: an exec-form healthcheck
-# ["CMD", "node_ready", ...] has no ROS environment and fails (exit 127).
 if has_heading "$RDY"; then
 	hc=$(section "$RDY" | cut -d: -f2- |
 		awk '/^[[:space:]]*```toml/ { inblk = 1; next } /^[[:space:]]*```/ { inblk = 0 } inblk' |
@@ -218,7 +196,6 @@ if has_heading "$RDY"; then
 	fi
 fi
 
-# --- result -----------------------------------------------------------------
 if [ "$failures" -ne 0 ]; then
 	echo "FAILED: $failures check(s) failed"
 	exit 1
