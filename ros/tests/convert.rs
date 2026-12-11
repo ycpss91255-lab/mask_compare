@@ -1,58 +1,9 @@
-//! mask_compare #1, ROS layer, cycle 4: conversion between the ROS messages
-//! (vision_interfaces v0.1.x) and the core types. Pure functions, no node.
-//!
-//! Interface under test (module `mask_compare_ros::convert`):
-//!
-//! ```ignore
-//! /// Which input a SegmentationResult came from. Display: "target" / "reference".
-//! pub enum InputPort { Target, Reference }
-//!
-//! /// Why one instance mask could not be used.
-//! pub enum MaskConvertError {
-//!     /// `encoding` is not "mono8" (the given encoding, verbatim).
-//!     Encoding { encoding: String },
-//!     /// `step` (bytes per row) is smaller than `width`.
-//!     Step { step: u32, width: u32 },
-//!     /// `data.len()` is not `step * height`.
-//!     DataLength { expected: u64, actual: u64 },
-//! }   // Debug, Clone, PartialEq, Eq; Display + std::error::Error
-//!
-//! /// sensor_msgs/Image (mono8) -> core Mask. Each row is `step` bytes, of
-//! /// which the first `width` are pixels (the rest is padding, ignored);
-//! /// any nonzero pixel byte is foreground. Never panics.
-//! pub fn image_to_mask(image: &Image) -> Result<Mask, MaskConvertError>;
-//!
-//! /// One instance left out of the comparison because its mask is invalid.
-//! pub struct Skipped { pub side: InputPort, pub instance_id: u32, pub reason: MaskConvertError }
-//! // Debug, Clone, PartialEq; Display names the side, the instance_id and
-//! // the reason, e.g. "target instance 3: encoding rgb8 is not mono8".
-//!
-//! /// SegmentationResult -> core MaskSet (label = prompt_name; id, confidence
-//! /// and order of the instances kept). An instance whose mask is invalid is
-//! /// left out and listed in the Vec<Skipped> instead (a valid mask with no
-//! /// foreground pixel is kept: the core decides it is not an object).
-//! pub fn to_mask_set(side: InputPort, msg: &SegmentationResult) -> (MaskSet, Vec<Skipped>);
-//!
-//! /// core Comparison -> MaskComparison. A metric that was not computed
-//! /// (None) becomes NaN (float64) or -1 (int64); centroid z is always 0;
-//! /// a_pixels / b_pixels are always set.
-//! pub fn to_mask_comparison(c: &Comparison, prompt_name_a: &str, prompt_name_b: &str) -> MaskComparison;
-//! ```
-//!
-//! `Image` and `Point` are only reached through vision_interfaces messages
-//! (an `Instance`'s `mask`, `MaskComparison` fields), so the tests name no
-//! other interface package.
-
 use mask_compare_core::{BoundaryDistance, CentroidDelta, Comparison, Mask, Point};
 use mask_compare_ros::convert::{
     image_to_mask, to_mask_comparison, to_mask_set, InputPort, MaskConvertError, Skipped,
 };
 use ros_env::vision_interfaces::msg::{Instance, SegmentationResult};
 
-// --- helpers -----------------------------------------------------------------
-
-/// An Instance (id 0, confidence 0) whose mask is the given image. Images
-/// stay inside an Instance so the sensor_msgs/Image type is never named.
 fn image(encoding: &str, width: u32, height: u32, step: u32, data: Vec<u8>) -> Instance {
     let mut mask = Instance::default().mask;
     mask.encoding = encoding.to_string();
@@ -70,7 +21,6 @@ fn mono8(width: u32, height: u32, data: Vec<u8>) -> Instance {
     image("mono8", width, height, width, data)
 }
 
-/// The image instance with its instance_id and confidence set.
 fn instance(id: u32, confidence: f32, mut with_mask: Instance) -> Instance {
     with_mask.instance_id = id;
     with_mask.confidence = confidence;
@@ -85,7 +35,6 @@ fn seg(prompt_name: &str, instances: Vec<Instance>) -> SegmentationResult {
     }
 }
 
-/// A valid 2x2 mono8 mask with one foreground pixel.
 fn one_pixel() -> Instance {
     mono8(2, 2, vec![0, 255, 0, 0])
 }
@@ -93,8 +42,6 @@ fn one_pixel() -> Instance {
 fn ids(set: &mask_compare_core::MaskSet) -> Vec<u32> {
     set.instances.iter().map(|i| i.id).collect()
 }
-
-// --- image_to_mask ---------------------------------------------------------------
 
 #[test]
 fn mono8_without_padding_becomes_the_same_mask() {
@@ -112,11 +59,7 @@ fn any_nonzero_byte_is_foreground() {
 
 #[test]
 fn row_padding_from_step_is_ignored_even_when_nonzero() {
-    // width 3, step 5: two padding bytes per row, set to nonzero on purpose.
-    let data = vec![
-        0, 7, 0, /* pad */ 9, 9, //
-        255, 0, 128, /* pad */ 9, 9,
-    ];
+    let data = [[0, 7, 0, 9, 9], [255, 0, 128, 9, 9]].concat();
     let got = image_to_mask(&image("mono8", 3, 2, 5, data).mask).expect("valid padded mono8");
     let want = Mask::from_mono8(3, 2, &[0, 7, 0, 255, 0, 128]).unwrap();
     assert_eq!(got, want);
@@ -193,8 +136,6 @@ fn huge_declared_size_with_little_data_is_an_error_not_a_panic() {
         "{err:?}"
     );
 }
-
-// --- to_mask_set -------------------------------------------------------------------
 
 #[test]
 fn input_ports_display_as_target_and_reference() {
@@ -327,8 +268,6 @@ fn no_instances_gives_an_empty_set_and_no_skips() {
     assert_eq!(set.label, "A");
 }
 
-// --- to_mask_comparison ---------------------------------------------------------------
-
 fn full_comparison() -> Comparison {
     Comparison {
         a_id: 3,
@@ -390,7 +329,6 @@ fn centroid_not_computed_gives_nan_with_z_zero() {
         assert!(v.is_nan(), "{name} = {v}, want NaN");
     }
     assert_eq!((m.centroid_a.z, m.centroid_b.z), (0.0, 0.0));
-    // The other metrics are untouched.
     assert_eq!((m.boundary_hausdorff, m.overlap_pixels), (2.5, 2));
 }
 
