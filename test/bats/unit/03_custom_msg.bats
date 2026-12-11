@@ -1,11 +1,4 @@
 #!/usr/bin/env bats
-# Issue #1 scope added by the system coordinator: the image generates
-# Rust bindings (rosidl_generator_rs) for a custom interface package, and
-# a Rust crate can use them. Downstream interface repos (vision_interfaces)
-# rely on this: building their package in this image must yield a crate.
-#
-# Fixtures: test/fixtures/rs_fixture_msgs (ament_cmake, one .msg) and
-# test/fixtures/rs_fixture_consumer (ament_cargo, uses Ping via ros-env).
 
 setup_file() {
   load test_helper
@@ -24,7 +17,6 @@ setup() {
 }
 
 @test "colcon lists the consumer as an ament_cargo package" {
-  # colcon writes a log dir: keep it in the scratch ws, not the ro mount.
   run env COLCON_LOG_PATH="${RS_WS}/colcon_list_log" \
     colcon list --base-paths "${RS_FIXTURES}"
   echo "${output}"
@@ -37,8 +29,6 @@ setup() {
   run cat "${RS_WS}/fixtures_ws/build.status"
   cat "${log}"
   [ "${output}" = "0" ]
-  # colcon exits 0 even when it silently skips a package it has no build
-  # task for (ament_cargo without colcon-ros-cargo), so check both ran.
   grep -q 'Finished <<< rs_fixture_msgs' "${log}"
   grep -q 'Finished <<< rs_fixture_consumer' "${log}"
 }

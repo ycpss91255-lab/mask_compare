@@ -1,20 +1,9 @@
 #!/usr/bin/env bats
-# mask_compare #1, ROS layer, cycle 1: the repo carries its own names, not
-# the template's (test-tools image, repo mounted read-only).
-#
-# Package and crate names are unique across the system:
-# <module>_core / <module>_ros, here mask_compare_core / mask_compare_ros.
-# The template's generic names must not remain anywhere in the repo, except
-# in .base/ (subtree, never edited here) and doc/node-spec.md (the shared
-# node spec, kept as the template has it). Untracked build output and local
-# files (.git, target, log, .cargo-home, .claude, generated .env*,
-# compose.yaml) are not part of the repo and are skipped.
 
 setup() {
   load test_helper
 }
 
-# The template's names, built from parts so this file does not match itself.
 OLD_NAMES=("node""_ros" "node""_core")
 
 @test "no template package/crate name (node + _ros, node + _core) left in the repo" {

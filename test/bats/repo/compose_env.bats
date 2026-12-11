@@ -1,20 +1,10 @@
 #!/usr/bin/env bats
-# The container commands of `just build` / `just lint` (and the unit suite
-# of `just test`) run through rs_compose_run in script/local/_compose.sh.
-# Their environment must have ROS and then the interface packages built
-# into the image (/opt/interfaces/install, from interfaces.repos), so
-# cargo sees the generated vision_interfaces crate there too.
-#
-# No Docker here: `docker` is a shell function that records its
-# arguments; the spec inspects the `bash -c` command it was handed.
 
 setup() {
   load test_helper
   DOCKER_ARGS="${BATS_TEST_TMPDIR}/docker.args"
 }
 
-# Runs rs_compose_run devel ro -- <snippet> with the stub docker; prints
-# the command string given to the container's `bash -c`.
 compose_command() {
   (
     docker() { printf '%s\n' "$@" >"${DOCKER_ARGS}"; }
@@ -25,7 +15,6 @@ compose_command() {
   awk 'prev == "-c" { print; exit } { prev = $0 }' "${DOCKER_ARGS}"
 }
 
-# Byte offset of <needle> in <haystack> (-1 if absent).
 offset_of() {
   local before="${1%%"$2"*}"
   if [[ "${before}" == "$1" ]]; then echo -1; else echo "${#before}"; fi

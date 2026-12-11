@@ -1,22 +1,4 @@
 #!/usr/bin/env bats
-# mask_compare #1, ROS layer, cycle 3: module.toml at the repo root, the
-# module's declaration for the pipeline scheduler (pipeline_scheduler
-# doc/contract.md chapter 2). Test-tools image (yq), repo mounted
-# read-only. The contract's parse rules are checked by hand here, not with
-# the scheduler's contract crate (no cross-repo build dependency):
-#
-#   - keys: [module].name; [[inputs]] / [[outputs]] with port and type;
-#     optional [request_params].keys. No unknown keys anywhere.
-#   - names are non-empty; a type is <pkg>/msg/<Type> (three non-empty
-#     parts, the middle one `msg`); port names are unique across inputs
-#     and outputs.
-#
-# mask_compare: name mask_compare (= node name = executable); inputs
-# target and reference (vision_interfaces/msg/SegmentationResult); output
-# result (vision_interfaces/msg/MaskComparisonArray); reads no request
-# parameter, so [request_params] is left out. Each port has its topic
-# parameter topics.<input|output>.<port> in config/mask_compare.param.yaml,
-# and no other port has one.
 
 setup() {
   load test_helper
@@ -26,17 +8,14 @@ setup() {
   CMP=vision_interfaces/msg/MaskComparisonArray
 }
 
-# mt <yq expression>: evaluate on module.toml (TOML in, YAML out).
 mt() {
   yq -p toml -oy "$1" "${MT}"
 }
 
-# Port names of a section (inputs or outputs), one per line, in file order.
 ports() {
   mt "(.$1 // []) | .[] | .port"
 }
 
-# require_mt: fail with a clear message unless module.toml exists.
 require_mt() {
   [ -f "${MT}" ] || { echo "missing module.toml at the repo root"; return 1; }
 }
@@ -80,7 +59,6 @@ require_mt() {
   require_mt
   local name launch_names node_name
   name="$(mt '.module.name')"
-  # name="..." of each <node ...> element (attributes on its first line).
   launch_names="$(grep -oE '<node [^>]*' "${RS_SRC}/launch/mask_compare.launch.xml" |
     grep -oE ' name="[^"]*"' | sed -E 's/^ name="(.*)"$/\1/')"
   node_name="$(sed -nE 's/^const NODE_NAME: &str = "([^"]*)";$/\1/p' "${RS_SRC}/ros/src/main.rs")"

@@ -1,11 +1,4 @@
 #!/usr/bin/env bats
-# ros_node-rs#1: the build must run in the merge queue. base's
-# build-worker skips its build on a merge_group run unless the caller
-# passes `merge_group_same_repo: 'true'` (its default is 'false'). Until
-# base ships a reusable trust check (ycpss91255-lab/base#2592), one job,
-# `merge-group-trust`, is the single place that value comes from: today
-# it states 'true' outright, and every build-worker call reads it through
-# `needs`, so switching to base's check later changes one job only.
 
 setup() {
   load test_helper
@@ -16,7 +9,6 @@ TRUST_JOB='merge-group-trust'
 WANT_EXPR="\${{ needs.${TRUST_JOB}.outputs.same_repo }}"
 BUILD_WORKER_SEL='.jobs | to_entries | map(select((.value.uses // "") | test("^ycpss91255-lab/base/\\.github/workflows/build-worker\\.ya?ml@")))'
 
-# Collapse whitespace inside ${{ ... }} so `${{needs.x}}` == `${{ needs.x }}`.
 norm_expr() {
   sed -E 's/\$\{\{[[:space:]]*/${{ /g; s/[[:space:]]*\}\}/ }}/g; s/^[[:space:]]+//; s/[[:space:]]+$//'
 }
@@ -34,7 +26,6 @@ norm_expr() {
 }
 
 @test "(a) '${TRUST_JOB}' points at ycpss91255-lab/base#2592 (comment or text)" {
-  # Every comment and string in the job, plus the comment on its key.
   run yq "[.jobs.\"${TRUST_JOB}\" | key | head_comment]
           + [.jobs.\"${TRUST_JOB}\" | .. | (head_comment, line_comment, foot_comment)]
           + [.jobs.\"${TRUST_JOB}\" | .. | key | select(. != null) | (head_comment, line_comment)]
@@ -66,7 +57,6 @@ norm_expr() {
   calls="$(yq "${BUILD_WORKER_SEL} | .[].key" "${MAIN}")"
   [ -n "${calls}" ]
   for c in ${calls}; do
-    # `needs:` may be a string or a list.
     needs="$(yq ".jobs.\"${c}\".needs // [] | ((select(tag == \"!!str\") | [.]), select(tag == \"!!seq\")) | .[]" "${MAIN}")"
     echo "${c}: needs=[${needs//$'\n'/ }]"
     grep -qx "${TRUST_JOB}" <<<"${needs}"
@@ -85,10 +75,6 @@ norm_expr() {
 }
 
 @test "(c) when main.yaml listens to merge_group, '${TRUST_JOB}' outputs same_repo 'true'" {
-  # Checked on the job's outputs.same_repo as a literal: the one value the
-  # build-worker calls read, fully visible to a YAML parser. A value
-  # produced by a step would need its shell (echo/printf, quoting, the
-  # step's `if:`) parsed to be sure, which yq cannot do.
   local events v
   events="$(yq '.on | ((select(tag == "!!str") | .), (select(tag == "!!seq") | .[]), (select(tag == "!!map") | keys | .[]))' "${MAIN}")"
   echo "events: ${events//$'\n'/ }"

@@ -14,3 +14,4 @@ script/hooks/
 script/lint/
 script/local/
 script/entrypoint.sh
+test/bats/

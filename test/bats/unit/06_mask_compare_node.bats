@@ -1,25 +1,4 @@
 #!/usr/bin/env bats
-# mask_compare #1, ROS layer, cycle 1: the node mask_compare under its own
-# names, end to end (build, install, endpoints).
-#
-# Structure under test (set by the repo lead):
-#   - ROS package and ros crate mask_compare_ros (ros/package.xml,
-#     ros/Cargo.toml), built with colcon (colcon-ros-cargo); core crate
-#     mask_compare_core.
-#   - executable mask_compare: the bin target of the ros crate
-#     (ros/src/main.rs), runnable as `ros2 run mask_compare_ros mask_compare`;
-#     node name mask_compare.
-#   - ports: inputs target, reference (vision_interfaces/msg/
-#     SegmentationResult), output result (vision_interfaces/msg/
-#     MaskComparisonArray). Topic names come from the mandatory parameters
-#     topics.input.target, topics.input.reference, topics.output.result
-#     (defaults ~/input/<port>, ~/output/<port> in the repo param file only).
-#   - config/mask_compare.param.yaml, schema/mask_compare.schema.json and
-#     launch/mask_compare.launch.xml live at the repo root and are installed
-#     to share/mask_compare_ros/{config,schema,launch}/.
-#
-# What the node computes is not checked here (later cycles). Build, node
-# start/stop and topic helpers: node_helper.bash.
 
 TOPIC_PARAMS=(topics.input.target topics.input.reference topics.output.result)
 
@@ -41,7 +20,6 @@ teardown() {
   node_teardown
 }
 
-# param_get <file> <dotted.name>: the value under /** ros__parameters.
 param_get() {
   python3 -c '
 import sys, yaml
@@ -52,13 +30,6 @@ print(v)
 ' "$1" "$2"
 }
 
-# Temp param files are named case_<n>.param.yaml: param_schema.sh prints the
-# file path, so a parameter name in the file name would satisfy the "names
-# the field" checks by itself.
-
-# param_drop <in> <out> <dotted.name>: copy a param file without one
-# parameter; parent maps left empty are removed too (rcl's YAML parser
-# rejects an empty map).
 param_drop() {
   python3 -c '
 import sys, yaml
@@ -76,8 +47,6 @@ for parent, k in reversed(list(zip(chain, path))):
 yaml.safe_dump(d, open(sys.argv[2], "w"))
 ' "$@"
 }
-
-# --- build and install -------------------------------------------------------
 
 @test "colcon builds the repo: ROS package mask_compare_ros with executables mask_compare and node_ready" {
   require_build
@@ -131,8 +100,6 @@ sys.exit("no package mask_compare_ros: %s" % sorted(p["name"] for p in meta["pac
   done
 }
 
-# --- running node ------------------------------------------------------------
-
 @test "ros2 launch (namespace /t): /t/mask_compare subscribes input/target and input/reference, publishes output/result" {
   start_launch
   wait_for_endpoints
@@ -161,7 +128,6 @@ sys.exit("no package mask_compare_ros: %s" % sorted(p["name"] for p in meta["pac
   require_build
   local params names
   params="$(repo_params)"
-  # Every parameter the repo file sets (dotted names); the log must name one.
   names="$(python3 -c '
 import sys, yaml
 def walk(d, pre):
@@ -198,10 +164,6 @@ for n in walk(yaml.safe_load(open(sys.argv[1]))["/**"]["ros__parameters"], ""):
     grep -qF "${p}" <<<"${output}" || { echo "log does not name ${p}"; return 1; }
   done
 }
-
-# --- repo param file vs schema (gate) -----------------------------------------
-# In this suite, not test/bats/repo: param_schema.sh needs PyYAML and
-# jsonschema, which the devel-test image has and the test-tools image lacks.
 
 @test "repo root has config/mask_compare.param.yaml and schema/mask_compare.schema.json" {
   [ -f "${REPO_CONFIG}" ] || { echo "missing config/mask_compare.param.yaml"; false; }

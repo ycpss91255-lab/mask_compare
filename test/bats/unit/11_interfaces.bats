@@ -1,12 +1,4 @@
 #!/usr/bin/env bats
-# Interface packages in the image (same direction as ros_node-rs#9).
-# interfaces.repos at the repo root pins each interface package to a tag;
-# the image vcs-imports and colcon-builds them into /opt/interfaces/install,
-# and the test helper sources that tree after ROS. mask_compare needs
-# vision_interfaces v0.1.0 (SegmentationResult in, MaskComparisonArray out):
-# its message definitions, its generated Rust crate (through ros-env, the
-# same way the repo's `cargo test --workspace` sees it, offline) and its
-# Python module (rclpy test fixtures).
 
 IFACE_PREFIX=/opt/interfaces/install
 IFACE_PKG=vision_interfaces
@@ -16,7 +8,6 @@ setup() {
   load test_helper
 }
 
-# Prints "<type> <url> <version>" of entry <name> in interfaces.repos.
 repos_entry() {
   python3 -c '
 import sys, yaml
