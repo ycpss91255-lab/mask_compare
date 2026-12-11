@@ -1,38 +1,3 @@
-//! mask_compare #1, ROS layer, cycle 5: what the node does with one request
-//! (a target and a reference SegmentationResult of the same request_id),
-//! as a pure function shared by the ONCE and CONTINUOUS paths.
-//!
-//! Interface under test (module `mask_compare_ros::handle`):
-//!
-//! ```ignore
-//! pub enum Outcome {
-//!     /// Publish `msg` (one MaskComparisonArray for the request). `skipped`:
-//!     /// instances left out because their mask was invalid (ONCE reports
-//!     /// DONE with `skipped_detail(&skipped)` when it is not empty).
-//!     Publish { msg: MaskComparisonArray, skipped: Vec<Skipped> },
-//!     /// Do not publish; ONCE reports FAILED with `detail`, which names the
-//!     /// side(s) without an object (target / reference) and lists the
-//!     /// skipped instances, if any.
-//!     Failed { detail: String, skipped: Vec<Skipped> },
-//! }   // Debug
-//!
-//! pub fn handle(target: &SegmentationResult, reference: &SegmentationResult,
-//!               cfg: &CompareConfig) -> Outcome;
-//!
-//! /// The skipped instances as one detail string ("" when there are none):
-//! /// every entry's Display text (side, instance_id, reason), in order.
-//! pub fn skipped_detail(skipped: &[Skipped]) -> String;
-//! ```
-//!
-//! Rules (vision_interfaces MaskComparisonArray / MaskComparison, brief):
-//! the output header is the target's header (request_id, stamp, frame_id);
-//! target = A, reference = B; prompt_name_a / prompt_name_b come from the
-//! two results; all_pairs = every A object x every B object, A outer, B
-//! inner, in instance order; best_confidence = the highest-confidence
-//! object of each side, among valid instances only; an invalid mask skips
-//! that instance only; no object on a side after skipping = Failed; A and B
-//! of different sizes is not a failure (overlap fields -1).
-
 use mask_compare_core::{CompareConfig, Metrics, Pairing};
 use mask_compare_ros::convert::{InputPort, MaskConvertError, Skipped};
 use mask_compare_ros::handle::{handle, skipped_detail, Outcome};
@@ -40,9 +5,6 @@ use ros_env::vision_interfaces::msg::{
     Instance, MaskComparisonArray, RequestHeader, SegmentationResult,
 };
 
-// --- helpers -----------------------------------------------------------------
-
-/// A w x h mono8 mask with foreground at the given (x, y) pixels.
 fn mask_with(id: u32, confidence: f32, w: u32, h: u32, fg: &[(u32, u32)]) -> Instance {
     let mut data = vec![0u8; (w * h) as usize];
     for &(x, y) in fg {
@@ -62,17 +24,14 @@ fn mask_with(id: u32, confidence: f32, w: u32, h: u32, fg: &[(u32, u32)]) -> Ins
     }
 }
 
-/// A 4x4 instance with one foreground pixel at (x, y).
 fn dot(id: u32, confidence: f32, x: u32, y: u32) -> Instance {
     mask_with(id, confidence, 4, 4, &[(x, y)])
 }
 
-/// A 4x4 instance whose mask has no foreground pixel (valid, not an object).
 fn blank(id: u32) -> Instance {
     mask_with(id, 0.5, 4, 4, &[])
 }
 
-/// An instance whose mask is rgb8 (invalid: skipped).
 fn rgb8(id: u32, confidence: f32) -> Instance {
     let mut i = dot(id, confidence, 0, 0);
     i.mask.encoding = "rgb8".to_string();
@@ -104,8 +63,6 @@ fn target(instances: Vec<Instance>) -> SegmentationResult {
     result("A", header("r1", 11, 22, "cam_optical_frame"), instances)
 }
 
-/// The reference header differs from the target's on purpose (except the
-/// request_id): the output must copy the target's.
 fn reference(instances: Vec<Instance>) -> SegmentationResult {
     result("B", header("r1", 99, 0, "other_frame"), instances)
 }
@@ -141,8 +98,6 @@ fn pairs(msg: &MaskComparisonArray) -> Vec<(u32, u32)> {
         .map(|c| (c.instance_id_a, c.instance_id_b))
         .collect()
 }
-
-// --- Publish ---------------------------------------------------------------------
 
 #[test]
 fn the_output_header_is_the_targets() {
@@ -182,7 +137,6 @@ fn all_pairs_is_every_target_object_with_every_reference_object_a_outer() {
 
 #[test]
 fn the_comparison_values_come_from_the_core() {
-    // A at (0, 0), B at (3, 0): B is 3 px to the right of A.
     let (msg, _) = published(handle(
         &target(vec![dot(1, 0.9, 0, 0)]),
         &reference(vec![dot(7, 0.9, 3, 0)]),
@@ -270,8 +224,6 @@ fn different_mask_sizes_are_published_with_overlap_minus_one() {
     assert!(!c.centroid_dx.is_nan(), "centroid works across sizes");
 }
 
-// --- Failed --------------------------------------------------------------------------
-
 #[test]
 fn reference_without_an_object_fails_naming_the_reference() {
     let (detail, skipped) = failed(handle(
@@ -330,8 +282,6 @@ fn a_side_left_empty_by_skipping_fails_and_the_detail_lists_the_skips() {
         );
     }
 }
-
-// --- skipped_detail ------------------------------------------------------------------
 
 #[test]
 fn skipped_detail_is_empty_without_skips() {
