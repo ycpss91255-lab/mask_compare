@@ -47,7 +47,7 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 | `boundary.hausdorff`、`boundary.gap` | `boundary_hausdorff`、`boundary_gap` | pixel |
 | `centroid` 的 `dx`、`dy`、`distance`，`non_overlap_pixels`、`overlap_pixels`、`a_pixels`、`b_pixels` | 見 vision_interfaces 的 `MaskComparison` 文件 | |
 
-沒計算的值（量法沒選）：浮點欄位填 NaN，整數欄位填 -1（整數欄位為 int64，所以能放 -1）。`a_pixels`、`b_pixels` 永遠有值。
+沒計算的值（量法沒選）：核心 `Comparison` 的對應欄位為 `None`（`centroid`、`boundary`、`non_overlap_pixels`、`overlap_pixels`）；轉成訊息時浮點欄位填 NaN，整數欄位填 -1（整數欄位為 int64，所以能放 -1）。`a_pixels`、`b_pixels` 永遠有值。
 
 ### 無效的 mask
 
@@ -58,6 +58,8 @@ vision 系統的**應用層**：比對兩個分割 mask，在 2D 影像上相差
 - `data` 的長度不等於 `step × height`。
 
 前景 pixel 數為 0 的 mask 是有效的，不跳過；它不算物體（見「邊角案例」）。
+
+直接呼叫核心時，`Mask::from_mono8(width, height, data)` 的 `data` 必須剛好是 `width × height` 個位元組（逐列連續，沒有 `step` 與 padding），任何非 0 值都算前景；長度不符時回傳 `MaskError::DataLength`。node 會先依 `step` 去掉每列的 padding，再交給核心。
 
 ### 核心的錯誤
 
