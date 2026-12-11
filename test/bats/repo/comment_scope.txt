@@ -6,3 +6,5 @@ interfaces.repos
 config/
 .github/
 Dockerfile
+core/src/
+core/tests/
