@@ -81,3 +81,8 @@ jobs:
           ./script/build.sh devel
           source ./script/local/_compose.sh
           rs_compose_run devel ro -- 'cargo fmt --all --check'
+
+      - name: cargo clippy -D warnings (devel image)
+        run: |
+          source ./script/local/_compose.sh
+          rs_compose_run devel ro -- 'cargo clippy --workspace --all-targets --locked -- -D warnings'
