@@ -20,10 +20,10 @@ scan_fixtures() {
   [ "${output}" = "$(printf 'sample.rs:%s\n' 2 3 10 11)" ]
 }
 
-@test "comment scanner: shell keeps shebang and bare shellcheck directives, skips quotes, \${#}, heredocs" {
+@test "comment scanner: shell keeps shebang and bare shellcheck directives, skips quotes, nested \$() and backticks, \${#}, heredocs" {
   scan_fixtures shell
   [ "${status}" -eq 0 ]
-  [ "${output}" = "$(printf 'sample.sh:%s\n' 2 6 12)" ]
+  [ "${output}" = "$(printf 'sample.sh:%s\n' 2 6 12 16)" ]
 }
 
 @test "comment scanner: python flags comments and docstrings, keeps shebang, noqa, type" {
