@@ -75,3 +75,9 @@ jobs:
 
       - name: just test
         run: just test
+
+      - name: cargo fmt --all --check (devel image)
+        run: |
+          ./script/build.sh devel
+          source ./script/local/_compose.sh
+          rs_compose_run devel ro -- 'cargo fmt --all --check'
