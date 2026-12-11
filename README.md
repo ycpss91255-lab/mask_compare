@@ -160,7 +160,7 @@ CONTINUOUS 的配對：
 
 核心的 `log` 記錄轉送到 node 的 ROS logger（rosout），等級對應 trace／debug → DEBUG、info → INFO、warn → WARN、error → ERROR。是否印出由 `--ros-args --log-level` 決定，不看 `RUST_LOG`；rosout 記錄的檔案與行號指向轉送模組，不是產生 log 的位置。見 [doc/node-spec.md](doc/node-spec.md)「log」。
 
-基礎設施來自 [ros_node-rs](https://github.com/ycpss91255-lab/ros_node-rs) 範本，映像以它的共用映像 `ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base` 為基底。介面套件在 `interfaces.repos` 以 tag 固定（vision_interfaces v0.1.0、pipeline_scheduler v0.1.1 的 `pipeline_scheduler_msgs`），建置在映像裡；整合套件 `pipeline_scheduler_step` 是 Cargo 的 git 依賴，tag v0.1.1。
+基礎設施來自 [ros_node-rs](https://github.com/ycpss91255-lab/ros_node-rs) 範本，映像以它的共用映像 `ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base` 為基底。介面套件在 `interfaces.repos` 以 tag 固定（vision_interfaces v0.1.0、pipeline_scheduler v0.1.2 的 `pipeline_scheduler_msgs`），建置在映像裡；整合套件 `pipeline_scheduler_step` 是 Cargo 的 git 依賴，tag v0.1.2。
 
 所有指令都在 Docker 容器內執行，主機只需要 `just` 與 `docker`。`mask_compare_ros` 建置時需要已 source 的 ROS 環境（`ROS_DISTRO`、`AMENT_PREFIX_PATH`），容器內已設定好：
 
