@@ -10,3 +10,7 @@ cat <<'EOF'
 # heredoc body is data
 EOF
 echo done # trailing
+v="$(printf '%s' "a # b")"
+w="`echo "c # d"`"
+u="$(echo "$(echo "e # f")")"
+echo "$(echo "g # h")" # trailing after nested

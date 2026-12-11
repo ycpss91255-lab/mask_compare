@@ -126,7 +126,7 @@ def scan_shell(text):
     hits = []
     lines = text.split("\n")
     heredoc_open = re.compile(r"<<(-?)\s*(['\"]?)([A-Za-z_]\w*)\2")
-    in_single = in_double = False
+    stack = []
     pending = []
     idx = 0
     while idx < len(lines):
@@ -134,26 +134,38 @@ def scan_shell(text):
         j = 0
         while j < len(row):
             c = row[j]
-            if in_single:
+            top = stack[-1] if stack else None
+            if top == "'":
                 if c == "'":
-                    in_single = False
-                j += 1
-                continue
-            if in_double:
-                if c == "\\":
-                    j += 2
-                    continue
-                if c == '"':
-                    in_double = False
+                    stack.pop()
                 j += 1
                 continue
             if c == "\\":
                 j += 2
+            elif row.startswith("$(", j):
+                stack.append("(")
+                j += 2
+            elif c == "`":
+                if top == "`":
+                    stack.pop()
+                else:
+                    stack.append("`")
+                j += 1
+            elif top == '"':
+                if c == '"':
+                    stack.pop()
+                j += 1
             elif c == "'":
-                in_single = True
+                stack.append("'")
                 j += 1
             elif c == '"':
-                in_double = True
+                stack.append('"')
+                j += 1
+            elif c == "(" and top == "(":
+                stack.append("(")
+                j += 1
+            elif c == ")" and top == "(":
+                stack.pop()
                 j += 1
             elif row.startswith("${", j):
                 depth, j = 1, j + 2
