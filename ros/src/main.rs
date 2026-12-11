@@ -1,24 +1,3 @@
-//! Node `mask_compare`: compares the target (A) and reference (B)
-//! SegmentationResult of each request and publishes one
-//! MaskComparisonArray per request on `~/output/result`. Inputs
-//! `~/input/target` and `~/input/reference`. Topic names, each port's QoS,
-//! `metrics.*`, `pairing` and `scheduler.*` are mandatory parameters: their
-//! values come from config/mask_compare.param.yaml (or a later layer),
-//! never from code.
-//!
-//! The node runs under the pipeline scheduler through
-//! pipeline_scheduler_step ([`StepNode`], which reads `scheduler.*`):
-//! - ONCE: the package pairs target and reference by `header.request_id`
-//!   and calls the handler; the node compares (mask_compare_ros::handle),
-//!   publishes and reports DONE, DONE with the skipped instances, or
-//!   FAILED (nothing published).
-//! - CONTINUOUS: the package does not pair; the node pairs by request_id
-//!   itself (mask_compare_ros::pairing) between start and stop, compares
-//!   and publishes every pair; failures are only logged.
-//!
-//! Skipped instances, replaced inputs and dropped request_ids are logged as
-//! warnings.
-
 use std::num::NonZeroUsize;
 use std::process::ExitCode;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -55,17 +34,12 @@ fn main() -> ExitCode {
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let context = Context::default_from_env()?;
     let mut executor = context.create_basic_executor();
-    // `-p` beats both param files (repo < deployment < -p).
     let node = executor.create_node(
         NODE_NAME.arguments(mask_compare_ros::params::cli_param_args(std::env::args())),
     )?;
-    // The core's `log` records go to this node's ROS logger (rosout).
     mask_compare_ros::logging::install(&node)?;
-    // An old ready file goes now; a new one only once initialisation is done.
     let mut readiness = mask_compare_ros::ready::Readiness::begin(&node)?;
 
-    // Every handle stays alive until spin returns: rclrs undeclares a
-    // parameter when its handle is dropped.
     let target = mask_compare_ros::topics::input(&node, TARGET)?;
     let reference = mask_compare_ros::topics::input(&node, REFERENCE)?;
     let result = mask_compare_ros::topics::output(&node, RESULT)?;
@@ -75,18 +49,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let (config, _config_params) = compare_config(&node)?;
     let config = Arc::new(config);
 
-    // Declares and checks scheduler.*; subscribes the scheduler's
-    // step_command / wiring and publishes its step_status.
     let step = StepNode::new(&node)?;
-    // The CONTINUOUS pairer keeps as many request_ids per port as the
-    // package does in ONCE mode (scheduler.input_buffer, >= 1: checked by
-    // StepNode::new, which declared it; read here without declaring again).
-    // Interim: StepNode does not expose the value (a getter is requested
-    // upstream), so it is read through use_undeclared_parameters(). Side
-    // effect: that call turns on rclrs' allow_undeclared for this node, so
-    // it then also accepts parameters it never declared (e.g. a
-    // `ros2 param set` of an unknown name). Replace it with the getter once
-    // pipeline_scheduler_step has one.
     let capacity = node
         .use_undeclared_parameters()
         .get::<i64>(PARAM_INPUT_BUFFER)
@@ -95,7 +58,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         .ok_or_else(|| format!("parameter '{PARAM_INPUT_BUFFER}': not an integer >= 1"))?;
     let pairer: SharedPairer = Arc::new(Mutex::new(Pairer::new(capacity)));
 
-    // Data ports through the package, so Wiring announcements can move them.
     let output: Output = Arc::new(step.output::<MaskComparisonArray>(
         RESULT,
         result.as_str(),
@@ -111,7 +73,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
             topic.as_str(),
             qos.profile(),
             |msg: &SegmentationResult| msg.header.request_id.clone(),
-            // Every input, ONCE or not; only a running CONTINUOUS keeps it.
             move |msg: SegmentationResult| continuous_input(side, msg, &pairer, &output, &config),
         )?;
     }
@@ -128,7 +89,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         );
     }
 
-    // SIGINT / SIGTERM halt the spin, so the ready file is deleted below.
     mask_compare_ros::shutdown::halt_on_signals(executor.commands().clone())?;
     readiness.ready()?;
 
@@ -137,7 +97,6 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 
-/// ONCE: the package calls this once both inputs of the request are here.
 fn once(req: StepRequest, output: &Output, config: &CompareConfig) {
     let (Some(target), Some(reference)) = (
         req.input::<SegmentationResult>(TARGET),
@@ -164,8 +123,6 @@ fn once(req: StepRequest, output: &Output, config: &CompareConfig) {
     }
 }
 
-/// CONTINUOUS: pair by request_id, compare and publish; failures are only
-/// logged (no status report).
 fn continuous_input(
     side: InputPort,
     msg: SegmentationResult,
@@ -222,20 +179,15 @@ fn warn_skipped(skipped: &[Skipped]) {
     }
 }
 
-/// The pairer, also after a panic in another holder (its state stays usable).
 fn lock(pairer: &SharedPairer) -> MutexGuard<'_, Pairer<SegmentationResult>> {
     pairer.lock().unwrap_or_else(|e| e.into_inner())
 }
 
-/// The declared comparison parameters; kept alive with the node.
 struct ConfigParams {
     _metrics: Vec<MandatoryParameter<bool>>,
     _pairing: MandatoryParameter<Arc<str>>,
 }
 
-/// Declares `metrics.*` and `pairing` (mandatory) and builds the comparison
-/// settings from their values (mask_compare_ros::config); every error names
-/// the parameter.
 fn compare_config(node: &Node) -> Result<(CompareConfig, ConfigParams), String> {
     let mut metrics = Vec::with_capacity(METRIC_PARAMS.len());
     for name in METRIC_PARAMS {
