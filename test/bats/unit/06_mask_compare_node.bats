@@ -93,7 +93,7 @@ sys.exit("no package mask_compare_ros: %s" % sorted(p["name"] for p in meta["pac
   local share f
   share="$(share_dir)"
   echo "share=${share}"
-  [ -n "${share}" ] || { echo "ros2 pkg prefix --share mask_compare_ros found nothing"; false; }
+  [ -n "${share}" ] || { echo "share directory of mask_compare_ros not found"; false; }
   for f in config/mask_compare.param.yaml schema/mask_compare.schema.json launch/mask_compare.launch.xml; do
     [[ -f "${share}/${f}" ]] || { echo "missing ${share}/${f}"; return 1; }
     cmp -s "${share}/${f}" "${RS_SRC}/${f}" || { echo "${f} differs from the repo copy"; return 1; }
