@@ -30,10 +30,11 @@ OLD_NAMES=("node""_ros" "node""_core")
   [ -z "${left}" ]
 }
 
-@test "setup.toml pins the image name to mask_compare" {
-  run grep -c 'rule = "string:mask_compare"' "${RS_SRC}/setup.toml"
-  echo "count=${output}"
-  [ "${output}" -ge 1 ]
+@test "setup.toml image.rules are exactly @basename, prefix:docker_, suffix:_ws in order" {
+  local got
+  got="$(yq -p toml -oy '.image.rules[].rule' "${RS_SRC}/setup.toml")"
+  echo "image.rules: [${got//$'\n'/ }]"
+  [ "${got}" = $'@basename\nprefix:docker_\nsuffix:_ws' ]
 }
 
 @test "main.yaml: image_name and archive_name_prefix are mask_compare" {
