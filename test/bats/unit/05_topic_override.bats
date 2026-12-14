@@ -28,6 +28,7 @@ teardown() {
     done
     kill -KILL "${PROBE_PID}" 2>/dev/null || true
   fi
+  [[ -z "${FAKE_ROS2_PID:-}" || ! -s "${FAKE_ROS2_PID}" ]] || kill -KILL "$(cat "${FAKE_ROS2_PID}")" 2>/dev/null || true
   wait 2>/dev/null || true
 }
 
@@ -152,6 +153,7 @@ expect_topics() {
 n=$(($(cat "${FAKE_ROS2_COUNT}" 2>/dev/null || echo 0) + 1))
 echo "${n}" >"${FAKE_ROS2_COUNT}"
 if [[ "${n}" -eq 1 ]]; then
+  echo "$$" >"${FAKE_ROS2_PID}"
   exec sleep 120
 fi
 cat <<INFO
@@ -164,15 +166,13 @@ INFO
 SH
   chmod +x "${fake}/ros2"
   export FAKE_ROS2_COUNT="${BATS_TEST_TMPDIR}/ros2.count"
+  export FAKE_ROS2_PID="${BATS_TEST_TMPDIR}/ros2.pid"
   sleep 300 &
   PROBE_PID=$!
   : >"${PROBE_LOG}"
   export PROBE_PID PROBE_NODE PROBE_LOG
   export -f wait_for_endpoints node_topics
   run timeout --kill-after=2 40 env PATH="${fake}:${PATH}" bash -c wait_for_endpoints
-  kill -KILL "${PROBE_PID}" 2>/dev/null || true
-  PROBE_PID=""
-  pkill -KILL -f 'sleep 120' 2>/dev/null || true
   echo "exit=${status}"
   echo "${output}"
   [ "${status}" -ne 124 ] && [ "${status}" -ne 137 ] || { echo "wait_for_endpoints hung on ros2 node info"; false; }
