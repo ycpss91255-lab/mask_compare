@@ -156,7 +156,7 @@ wait_for_endpoints() {
       dump_node_log
       return 1
     fi
-    info="$(ros2 node info --no-daemon --spin-time 1 "${NODE}" 2>/dev/null)" || true
+    info="$(timeout --kill-after=2 10 ros2 node info --no-daemon --spin-time 1 "${NODE}" 2>/dev/null)" || true
     SUBS="$(node_topics Subscribers "${info}")"
     PUBS="$(node_topics Publishers "${info}")"
     SCHED_SUBS="$(sched_topics Subscribers "${info}")"

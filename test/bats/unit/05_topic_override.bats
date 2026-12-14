@@ -75,7 +75,7 @@ wait_for_endpoints() {
       cat "${PROBE_LOG}"
       return 1
     fi
-    info="$(ros2 node info --no-daemon --spin-time 1 "${PROBE_NODE}" 2>/dev/null)" || true
+    info="$(timeout --kill-after=2 10 ros2 node info --no-daemon --spin-time 1 "${PROBE_NODE}" 2>/dev/null)" || true
     SUBS="$(node_topics Subscribers "${info}")"
     PUBS="$(node_topics Publishers "${info}")"
     if [[ -n "${SUBS}" && -n "${PUBS}" ]]; then
