@@ -35,6 +35,12 @@ if [[ "${docker_host}" != unix://* ]]; then
   exit 1
 fi
 docker_sock="${docker_host#unix://}"
-rs_tools_bats test/bats/image -v "${docker_sock}:/var/run/docker.sock" || rc=$?
+rs_env_generated() {
+  sed -n "s/^$1=//p" .env.generated | tail -n 1
+}
+IMAGE_NAME="$(rs_env_generated IMAGE_NAME)" \
+  DOCKER_HUB_USER="$(rs_env_generated DOCKER_HUB_USER)" \
+  rs_tools_bats test/bats/image -v "${docker_sock}:/var/run/docker.sock" \
+  -e IMAGE_NAME -e DOCKER_HUB_USER || rc=$?
 
 exit "${rc}"

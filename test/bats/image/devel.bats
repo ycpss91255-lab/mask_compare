@@ -2,7 +2,7 @@
 
 load test_helper
 
-DEVEL_TAG="${RS_SPEC_REPO}:devel-foreign-host"
+DEVEL_TAG="$(rs_spec_tag devel-foreign-host)"
 HOST_USER=hostperson
 HOST_UID=4321
 HOST_GID=4321
