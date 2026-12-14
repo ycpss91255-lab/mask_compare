@@ -50,7 +50,7 @@ yaml.safe_dump(d, open(sys.argv[2], "w"))
 
 @test "colcon builds the repo: ROS package mask_compare_ros with executables mask_compare and node_ready" {
   require_build
-  run ros2 pkg executables mask_compare_ros
+  run timeout --kill-after=5 60 ros2 pkg executables mask_compare_ros
   echo "${output}"
   [ "${status}" -eq 0 ]
   grep -qx 'mask_compare_ros mask_compare' <<<"${output}"

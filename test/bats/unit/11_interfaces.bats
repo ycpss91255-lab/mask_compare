@@ -34,7 +34,7 @@ print(e.get("type"), e.get("url"), e.get("version"))
 }
 
 @test "the test environment finds vision_interfaces under /opt/interfaces/install" {
-  run ros2 pkg prefix "${IFACE_PKG}"
+  run timeout --kill-after=5 60 ros2 pkg prefix "${IFACE_PKG}"
   echo "${output}"
   [ "${status}" -eq 0 ]
   [[ "${output}" == "${IFACE_PREFIX}"* ]]

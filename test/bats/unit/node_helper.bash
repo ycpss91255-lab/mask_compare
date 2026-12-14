@@ -38,7 +38,7 @@ node_teardown() {
     kill -KILL -- "-${pid}" 2>/dev/null || kill -KILL "${pid}" 2>/dev/null || true
   done
   wait 2>/dev/null || true
-  ros2 daemon stop >/dev/null 2>&1 || true
+  timeout --kill-after=5 30 ros2 daemon stop >/dev/null 2>&1 || true
 }
 
 rs_node_build_once() {
@@ -76,7 +76,7 @@ require_build() {
 }
 
 share_dir() {
-  ros2 pkg prefix --share "${PKG}" 2>/dev/null
+  timeout --kill-after=5 60 ros2 pkg prefix --share "${PKG}" 2>/dev/null
 }
 
 repo_params() {

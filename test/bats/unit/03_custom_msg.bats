@@ -11,7 +11,7 @@ setup() {
 }
 
 @test "rosidl_generator_rs is installed in the image" {
-  run ros2 pkg prefix rosidl_generator_rs
+  run timeout --kill-after=5 60 ros2 pkg prefix rosidl_generator_rs
   echo "${output}"
   [ "${status}" -eq 0 ]
 }
