@@ -42,7 +42,7 @@ print(e.get("type"), e.get("url"), e.get("version"))
 }
 
 @test "pipeline_scheduler_msgs is installed under /opt/interfaces/install" {
-  run ros2 pkg prefix "${SCHED_MSGS}"
+  run timeout --kill-after=5 60 ros2 pkg prefix "${SCHED_MSGS}"
   echo "${output}"
   [ "${status}" -eq 0 ]
   [[ "${output}" == "${IFACE_PREFIX}"* ]]
@@ -53,7 +53,7 @@ print(e.get("type"), e.get("url"), e.get("version"))
   pkgs="$(cd "${IFACE_PREFIX}" && find . -mindepth 1 -maxdepth 1 -type d -name 'pipeline_scheduler*' -printf '%f\n' | sort)"
   echo "installed: [${pkgs}]"
   [ "${pkgs}" = "${SCHED_MSGS}" ]
-  run ros2 pkg prefix "${SCHED_REPO}"
+  run timeout --kill-after=5 60 ros2 pkg prefix "${SCHED_REPO}"
   echo "ros2 pkg prefix ${SCHED_REPO}: exit=${status} ${output}"
   [ "${status}" -ne 0 ]
 }

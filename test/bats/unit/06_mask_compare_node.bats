@@ -50,7 +50,7 @@ yaml.safe_dump(d, open(sys.argv[2], "w"))
 
 @test "colcon builds the repo: ROS package mask_compare_ros with executables mask_compare and node_ready" {
   require_build
-  run ros2 pkg executables mask_compare_ros
+  run timeout --kill-after=5 60 ros2 pkg executables mask_compare_ros
   echo "${output}"
   [ "${status}" -eq 0 ]
   grep -qx 'mask_compare_ros mask_compare' <<<"${output}"
@@ -93,7 +93,7 @@ sys.exit("no package mask_compare_ros: %s" % sorted(p["name"] for p in meta["pac
   local share f
   share="$(share_dir)"
   echo "share=${share}"
-  [ -n "${share}" ] || { echo "ros2 pkg prefix --share mask_compare_ros found nothing"; false; }
+  [ -n "${share}" ] || { echo "share directory of mask_compare_ros not found"; false; }
   for f in config/mask_compare.param.yaml schema/mask_compare.schema.json launch/mask_compare.launch.xml; do
     [[ -f "${share}/${f}" ]] || { echo "missing ${share}/${f}"; return 1; }
     cmp -s "${share}/${f}" "${RS_SRC}/${f}" || { echo "${f} differs from the repo copy"; return 1; }
