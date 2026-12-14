@@ -69,3 +69,4 @@ local_path = ""
 
 ["stage:devel-test"]
 "network.mode" = "bridge"
+"network.ipc" = "private"
