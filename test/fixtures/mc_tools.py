@@ -98,7 +98,8 @@ class Driver(Node):
     def command(self, c):
         self.cmd_pub.publish(StepCommand(
             request_id=c.get('request_id', ''), step=c.get('step', 'mask_compare'),
-            mode=MODES[c['mode']], timeout_ms=int(c.get('timeout_ms', 5000))))
+            mode=MODES[c['mode']], timeout_ms=int(c.get('timeout_ms', 5000)),
+            skipped_inputs=list(c.get('skipped_inputs', []))))
 
     def wiring(self, entries):
         self.wiring_pub.publish(Wiring(entries=[

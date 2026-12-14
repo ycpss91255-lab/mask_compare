@@ -124,6 +124,40 @@ wait_status() {
   [ "$(q 'len(r["results"])')" = 0 ]
 }
 
+cmd_skipping() {
+  printf '{"command": {"mode": "ONCE", "request_id": "%s", "step": "mask_compare", "timeout_ms": 10000, "skipped_inputs": ["%s"]}}' "$1" "$2"
+}
+
+@test "ONCE with skipped_inputs [target]: FAILED at once naming only target, nothing published" {
+  start_node_with
+  scenario "[$(cmd_skipping s1 target),
+    $(send reference s1 "$(dot 7 3 0)"),
+    $(wait_status s1 FAILED 3)]"
+  echo "${SCENARIO}"
+  [ "$(states s1)" = "['STARTED', 'FAILED']" ]
+  local d
+  d="$(detail s1 FAILED)"
+  echo "FAILED detail: [${d}]"
+  grep -qw target <<<"${d}" || { echo "detail lacks target"; false; }
+  ! grep -qw reference <<<"${d}" || { echo "detail names reference, which was not skipped"; false; }
+  [ "$(q 'len(r["results"])')" = 0 ]
+}
+
+@test "ONCE with skipped_inputs [reference]: FAILED at once naming only reference, nothing published" {
+  start_node_with
+  scenario "[$(cmd_skipping s2 reference),
+    $(send target s2 "$(dot 1 0 0)"),
+    $(wait_status s2 FAILED 3)]"
+  echo "${SCENARIO}"
+  [ "$(states s2)" = "['STARTED', 'FAILED']" ]
+  local d
+  d="$(detail s2 FAILED)"
+  echo "FAILED detail: [${d}]"
+  grep -qw reference <<<"${d}" || { echo "detail lacks reference"; false; }
+  ! grep -qw target <<<"${d}" || { echo "detail names target, which was not skipped"; false; }
+  [ "$(q 'len(r["results"])')" = 0 ]
+}
+
 @test "two ONCE requests interleaved: each gets its own result and DONE" {
   start_node_with
   scenario "[$(cmd ONCE ra), $(cmd ONCE rb),
