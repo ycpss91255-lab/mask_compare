@@ -5,8 +5,8 @@ SCHED_REPO=pipeline_scheduler
 SCHED_MSGS=pipeline_scheduler_msgs
 SCHED_STEP=pipeline_scheduler_step
 SCHED_URL=https://github.com/ycpss91255-lab/pipeline_scheduler
-SCHED_TAG=v0.1.1
-SCHED_SHA=bf204e5fc8f4dee7812587b9a2069679ab2cc7f4
+SCHED_TAG=v0.1.2
+SCHED_SHA=80e0c4764d9dedc131c451e46e046a97b3e19e1d
 
 setup() {
   load test_helper
@@ -23,7 +23,7 @@ print(e.get("type"), e.get("url"), e.get("version"))
 ' "${RS_SRC}/interfaces.repos" "$1"
 }
 
-@test "interfaces.repos pins pipeline_scheduler (git) to tag v0.1.1" {
+@test "interfaces.repos pins pipeline_scheduler (git) to tag v0.1.2" {
   run repos_entry "${SCHED_REPO}"
   echo "${output}"
   [ "${status}" -eq 0 ]
@@ -70,7 +70,7 @@ print(e.get("type"), e.get("url"), e.get("version"))
   [ "${status}" -eq 0 ]
 }
 
-@test "mask_compare_ros depends on pipeline_scheduler_step from git, tag v0.1.1" {
+@test "mask_compare_ros depends on pipeline_scheduler_step from git, tag v0.1.2" {
   local meta
   meta="$(rs_cargo_metadata)" || { echo "cargo metadata failed"; false; }
   python3 -c '
@@ -90,7 +90,7 @@ if not src.startswith("git+" + want_url) or ("tag=" + want_tag) not in src:
 ' "${SCHED_URL}" "${SCHED_TAG}" <<<"${meta}"
 }
 
-@test "Cargo.lock pins pipeline_scheduler_step to the commit of tag v0.1.1" {
+@test "Cargo.lock pins pipeline_scheduler_step to the commit of tag v0.1.2" {
   local src
   src="$(awk '
     /^\[\[package\]\]/ { in_pkg = 0 }
