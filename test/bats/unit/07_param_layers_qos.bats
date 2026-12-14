@@ -20,6 +20,7 @@ setup() {
 }
 
 teardown() {
+  [[ -z "${FAKE_ROS2_PID:-}" || ! -s "${FAKE_ROS2_PID}" ]] || kill -KILL "$(cat "${FAKE_ROS2_PID}")" 2>/dev/null || true
   node_teardown
 }
 
@@ -72,7 +73,7 @@ endpoint_qos() {
       cat "${NODE_LOG}" >&2
       return 1
     fi
-    info="$(ros2 topic info -v --no-daemon "${topic}" 2>/dev/null)" || true
+    info="$(timeout --kill-after=2 10 ros2 topic info -v --no-daemon "${topic}" 2>/dev/null)" || true
     got="$(awk -v kind="${kind}" '
       function flush() {
         if (name == "mask_compare" && ns == "/t" && type == kind) print rel, dur
@@ -222,6 +223,51 @@ YAML
       [ "${status}" -eq 0 ] || { echo "rejected qos.${dir}.${key}: $(flip "${v}")"; return 1; }
     done
   done
+}
+
+@test "endpoint_qos returns in time when ros2 topic info never ends" {
+  local fake="${BATS_TEST_TMPDIR}/bin"
+  mkdir -p "${fake}"
+  cat >"${fake}/ros2" <<'SH'
+#!/usr/bin/env bash
+n=$(($(cat "${FAKE_ROS2_COUNT}" 2>/dev/null || echo 0) + 1))
+echo "${n}" >"${FAKE_ROS2_COUNT}"
+if [[ "${n}" -eq 1 ]]; then
+  echo "$$" >"${FAKE_ROS2_PID}"
+  exec sleep 120
+fi
+cat <<INFO
+Type: std_msgs/msg/String
+
+Publisher count: 1
+
+Node name: mask_compare
+Node namespace: /t
+Topic type: std_msgs/msg/String
+Endpoint type: PUBLISHER
+QoS profile:
+  Reliability: RELIABLE
+  Durability: VOLATILE
+
+Subscription count: 0
+
+INFO
+SH
+  chmod +x "${fake}/ros2"
+  export FAKE_ROS2_COUNT="${BATS_TEST_TMPDIR}/ros2.count"
+  export FAKE_ROS2_PID="${BATS_TEST_TMPDIR}/ros2.pid"
+  sleep 300 &
+  NODE_PID=$!
+  : >"${NODE_LOG}"
+  export NODE_PID NODE_LOG
+  export -f endpoint_qos
+  run timeout --kill-after=2 40 env PATH="${fake}:${PATH}" bash -c 'endpoint_qos /t/mask_compare/output/result PUBLISHER'
+  echo "exit=${status}"
+  echo "${output}"
+  [ "${status}" -ne 124 ] && [ "${status}" -ne 137 ] || { echo "endpoint_qos hung on ros2 topic info"; false; }
+  [ "${status}" -eq 0 ]
+  [ "${output}" = "RELIABLE VOLATILE" ]
+  [ "$(cat "${FAKE_ROS2_COUNT}")" -ge 2 ]
 }
 
 @test "publisher and subscription QoS match the repo param file (topic info -v)" {
