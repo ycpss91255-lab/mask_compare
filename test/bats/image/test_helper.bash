@@ -1,7 +1,14 @@
 RS_SRC="${RS_SRC:-$(cd "${BATS_TEST_DIRNAME}/../../.." && pwd)}"
-RS_SPEC_REPO="${RS_SPEC_REPO:-mask_compare-spec}"
 RS_TEST_TOOLS_IMAGE="${RS_TEST_TOOLS_IMAGE:-test-tools:$(cat "${RS_SRC}/.base/.version")}"
-export RS_SRC RS_SPEC_REPO RS_TEST_TOOLS_IMAGE
+export RS_SRC RS_TEST_TOOLS_IMAGE
+
+rs_spec_tag() {
+  if [[ -z "${IMAGE_NAME:-}" ]]; then
+    echo "rs_spec_tag: IMAGE_NAME is not set; run the image suite through script/local/test.sh, which reads it from .env.generated" >&2
+    return 1
+  fi
+  printf '%s/%s:spec-%s\n' "${DOCKER_HUB_USER:-local}" "${IMAGE_NAME}" "$1"
+}
 
 rs_setup_build_args() {
   yq -p toml -o tsv '.build.args[] | [.key, .value]' "${RS_SRC}/setup.toml" |

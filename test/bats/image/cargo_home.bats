@@ -2,7 +2,7 @@
 
 load test_helper
 
-DEVEL_TAG="${RS_SPEC_REPO}:devel-foreign-host"
+DEVEL_TAG="$(rs_spec_tag devel-foreign-host)"
 
 setup_file() {
   rs_build_once devel "${DEVEL_TAG}" \
