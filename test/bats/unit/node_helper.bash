@@ -148,9 +148,9 @@ dump_node_log() {
 }
 
 wait_for_endpoints() {
-  local info=""
+  local info="" deadline=$((SECONDS + 30))
   SUBS="" PUBS="" SCHED_SUBS="" SCHED_PUBS="" INFO=""
-  for _ in $(seq 1 15); do
+  while ((SECONDS < deadline)); do
     if ! kill -0 "${NODE_PID}" 2>/dev/null; then
       echo "node exited early"
       dump_node_log

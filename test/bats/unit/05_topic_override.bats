@@ -67,9 +67,9 @@ node_topics() {
 }
 
 wait_for_endpoints() {
-  local info i
+  local info="" deadline=$((SECONDS + 30))
   SUBS="" PUBS=""
-  for i in $(seq 1 15); do
+  while ((SECONDS < deadline)); do
     if ! kill -0 "${PROBE_PID}" 2>/dev/null; then
       echo "probe exited early; log:"
       cat "${PROBE_LOG}"

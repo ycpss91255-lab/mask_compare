@@ -65,8 +65,8 @@ flip() {
 }
 
 endpoint_qos() {
-  local topic="$1" kind="$2" info="" got=""
-  for _ in $(seq 1 15); do
+  local topic="$1" kind="$2" info="" got="" deadline=$((SECONDS + 30))
+  while ((SECONDS < deadline)); do
     if ! kill -0 "${NODE_PID}" 2>/dev/null; then
       echo "node exited early" >&2
       cat "${NODE_LOG}" >&2
