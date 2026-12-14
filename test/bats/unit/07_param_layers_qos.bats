@@ -73,7 +73,7 @@ endpoint_qos() {
       cat "${NODE_LOG}" >&2
       return 1
     fi
-    info="$(ros2 topic info -v --no-daemon "${topic}" 2>/dev/null)" || true
+    info="$(timeout --kill-after=2 10 ros2 topic info -v --no-daemon "${topic}" 2>/dev/null)" || true
     got="$(awk -v kind="${kind}" '
       function flush() {
         if (name == "mask_compare" && ns == "/t" && type == kind) print rel, dur
