@@ -28,6 +28,7 @@ teardown() {
     done
     kill -KILL "${PROBE_PID}" 2>/dev/null || true
   fi
+  [[ -z "${FAKE_ROS2_PID:-}" || ! -s "${FAKE_ROS2_PID}" ]] || kill -KILL "$(cat "${FAKE_ROS2_PID}")" 2>/dev/null || true
   wait 2>/dev/null || true
 }
 
@@ -75,7 +76,7 @@ wait_for_endpoints() {
       cat "${PROBE_LOG}"
       return 1
     fi
-    info="$(ros2 node info --no-daemon --spin-time 1 "${PROBE_NODE}" 2>/dev/null)" || true
+    info="$(timeout --kill-after=2 10 ros2 node info --no-daemon --spin-time 1 "${PROBE_NODE}" 2>/dev/null)" || true
     SUBS="$(node_topics Subscribers "${info}")"
     PUBS="$(node_topics Publishers "${info}")"
     if [[ -n "${SUBS}" && -n "${PUBS}" ]]; then
@@ -142,6 +143,41 @@ expect_topics() {
   [ "${status}" -ne 0 ]
   [ "${status}" -ne 124 ] && [ "${status}" -ne 137 ] || { echo "node did not exit by itself (timeout: exit ${status})"; false; }
   grep -qF 'topics.input.data' <<<"${output}"
+}
+
+@test "wait_for_endpoints returns in time when ros2 node info never ends" {
+  local fake="${BATS_TEST_TMPDIR}/bin"
+  mkdir -p "${fake}"
+  cat >"${fake}/ros2" <<'SH'
+#!/usr/bin/env bash
+n=$(($(cat "${FAKE_ROS2_COUNT}" 2>/dev/null || echo 0) + 1))
+echo "${n}" >"${FAKE_ROS2_COUNT}"
+if [[ "${n}" -eq 1 ]]; then
+  echo "$$" >"${FAKE_ROS2_PID}"
+  exec sleep 120
+fi
+cat <<INFO
+/t/topic_probe
+  Subscribers:
+    /t/topic_probe/input/data: std_msgs/msg/String
+  Publishers:
+    /t/topic_probe/output/data: std_msgs/msg/String
+INFO
+SH
+  chmod +x "${fake}/ros2"
+  export FAKE_ROS2_COUNT="${BATS_TEST_TMPDIR}/ros2.count"
+  export FAKE_ROS2_PID="${BATS_TEST_TMPDIR}/ros2.pid"
+  sleep 300 &
+  PROBE_PID=$!
+  : >"${PROBE_LOG}"
+  export PROBE_PID PROBE_NODE PROBE_LOG
+  export -f wait_for_endpoints node_topics
+  run timeout --kill-after=2 40 env PATH="${fake}:${PATH}" bash -c wait_for_endpoints
+  echo "exit=${status}"
+  echo "${output}"
+  [ "${status}" -ne 124 ] && [ "${status}" -ne 137 ] || { echo "wait_for_endpoints hung on ros2 node info"; false; }
+  [ "${status}" -eq 0 ]
+  [ "$(cat "${FAKE_ROS2_COUNT}")" -ge 2 ]
 }
 
 @test "param_no_default lint: topic_probe fixture and ros/ are clean" {
