@@ -94,12 +94,23 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn once(req: StepRequest, output: &Output, config: &CompareConfig) {
-    let (Some(target), Some(reference)) = (
+    let (target, reference) = match (
         req.input::<SegmentationResult>(TARGET),
         req.input::<SegmentationResult>(REFERENCE),
-    ) else {
-        req.failed("input 'target' or 'reference' missing although paired");
-        return;
+    ) {
+        (Some(target), Some(reference)) => (target, reference),
+        (None, Some(_)) => {
+            req.failed(&format!("input '{TARGET}' missing"));
+            return;
+        }
+        (Some(_), None) => {
+            req.failed(&format!("input '{REFERENCE}' missing"));
+            return;
+        }
+        (None, None) => {
+            req.failed(&format!("inputs '{TARGET}' and '{REFERENCE}' missing"));
+            return;
+        }
     };
     match handle(&target, &reference, config) {
         Outcome::Publish { msg, skipped } => {
