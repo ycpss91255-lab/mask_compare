@@ -31,6 +31,7 @@ jobs:
       platforms: linux/amd64,linux/arm64
       build_args: |
         BASE_IMAGE=ghcr.io/ycpss91255-lab/ros_node-rs:main-rust-base
+        RUNTIME_IMAGE=ros:humble-ros-core
         APT_MIRROR_UBUNTU=archive.ubuntu.com
 
   call-release:

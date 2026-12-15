@@ -1,5 +1,6 @@
 ARG BASE_IMAGE="ubuntu:24.04"
 ARG TEST_TOOLS_IMAGE
+ARG RUNTIME_IMAGE="ros:humble-ros-core"
 
 # hadolint ignore=DL3006
 FROM ${BASE_IMAGE} AS sys
@@ -193,5 +194,64 @@ COPY test/bats/smoke/devel-test/            /smoke_test/
 
 ARG USER
 USER "${USER}"
+
+RUN bats /smoke_test/
+
+FROM interfaces AS builder
+
+SHELL ["/bin/bash", "-x", "-euo", "pipefail", "-c"]
+
+WORKDIR /build_ws
+COPY Cargo.toml Cargo.lock src/
+COPY core/ src/core/
+COPY ros/ src/ros/
+COPY config/ src/config/
+COPY schema/ src/schema/
+COPY launch/ src/launch/
+
+RUN set +u && \
+    . "/opt/ros/${ROS_DISTRO}/setup.bash" && \
+    . /opt/interfaces/install/setup.bash && \
+    set -u && \
+    colcon build --base-paths src/ros \
+        --install-base /opt/app/install \
+        --cargo-args --release && \
+    find /opt/app/install -type d -path '*/share/*/rust' -prune -exec rm -rf {} +
+
+# hadolint ignore=DL3006
+FROM ${RUNTIME_IMAGE} AS runtime
+
+ARG DEBIAN_FRONTEND=noninteractive
+
+COPY --chmod=0755 .base/dist/script/docker/build/apt-retry.sh /usr/local/libexec/base/apt-retry.sh
+COPY .base/dist/script/docker/build/80-base-retries /etc/apt/apt.conf.d/80-base-retries
+RUN /usr/local/libexec/base/apt-retry.sh 4 15 -- apt-get install -y --no-install-recommends \
+        "ros-${ROS_DISTRO}-tf2-msgs" \
+        "ros-${ROS_DISTRO}-rosbag2-interfaces" \
+        && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
+
+COPY --from=builder /opt/interfaces/install /opt/interfaces/install
+COPY --from=builder /opt/app/install /opt/app/install
+COPY --chmod=0755 script/entrypoint.sh /entrypoint.sh
+COPY --chmod=0755 .base/dist/script/docker/runtime/ /usr/local/lib/base/
+
+ENTRYPOINT ["/usr/local/lib/base/entrypoint.sh"]
+CMD ["bash"]
+
+FROM runtime AS runtime-test
+
+COPY --from=test-tools-stage /opt/bats /opt/bats
+COPY --from=test-tools-stage /usr/lib/bats /usr/lib/bats
+RUN ln -sf /opt/bats/bin/bats /usr/local/bin/bats
+
+ENV BATS_LIB_PATH="/usr/lib/bats"
+
+COPY .base/dist/test/bats/smoke/shared/       /smoke_test/
+COPY .base/dist/test/bats/smoke/runtime-test/ /smoke_test/
+COPY test/bats/smoke/shared/                  /smoke_test/
+COPY test/bats/smoke/runtime-test/            /smoke_test/
+COPY test/package_names.sh                    /smoke_test/
 
 RUN bats /smoke_test/
