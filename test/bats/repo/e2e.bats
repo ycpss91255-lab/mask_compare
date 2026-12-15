@@ -57,3 +57,7 @@ JSON
 @test "e2e parameters match the node defaults" {
   cmp "${RS_SRC}/example/mask_compare.param.yaml" "${RS_SRC}/config/mask_compare.param.yaml"
 }
+
+@test "e2e bounds colcon build with timeout and kill-after" {
+  grep -Eq '^timeout .*--kill-after[= ]+[^ ]+ [^ ]+ colcon build ' "${RS_SRC}/script/local/e2e_node.sh"
+}
