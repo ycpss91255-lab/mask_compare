@@ -190,3 +190,19 @@ just build   # 建 devel 映像，在容器裡 cargo build
 `just test` 的測試容器（compose 的 `test` 服務）使用 private IPC：`setup.toml` 的 `["stage:devel-test"]` 設 `"network.ipc" = "private"`。測試裡的 ROS 節點用 Fast DDS 共享記憶體傳輸，在 host IPC 下會把 `fastrtps_*` 檔寫進主機 `/dev/shm`，節點異常結束就留下並累積，也會經共享記憶體和主機或其他容器的 DDS 參與者互通。private IPC 讓這些檔案留在容器自己的 `/dev/shm`，容器移除時一起清掉，容器內節點之間仍走共享記憶體。`/dev/shm` 大小是 Docker 預設 64 MB，可用 `[resources] shm_size` 調整（只對非 host IPC 的服務生效）。devel 服務（`just docker run`）維持 `[network]` 的 `ipc = "host"`，執行期預設不變。
 
 每對物體的邊界差距計算耗時為 O(N₁ + N₂ + B₁ × B₂)，其中 N₁、N₂ 是兩張 mask 各自的總像素數，B₁、B₂ 是各自的邊界點數。兩張 mask 有共同前景像素時，`gap` 為 0，否則只比較邊界點來求最短距離。`hausdorff` 仍會比較兩邊的邊界點。鋸齒狀或棋盤狀 mask 的邊界點很多，兩邊點數相近時仍是 O(邊界點數²)。
+
+## 執行映像
+
+`runtime` 以 `ros:humble-ros-core` 為底，只帶入 release 建置的節點、介面套件、執行相依套件與啟動腳本。容器啟動時會載入 ROS、`/opt/interfaces/install` 與 `/opt/app/install` 的環境。
+
+```sh
+docker run --rm <image> ros2 launch mask_compare_ros mask_compare.launch.xml
+```
+
+`RUNTIME_IMAGE` 與 `BASE_IMAGE` 必須使用相同的 ROS 版本。升級時請同步更新 `setup.toml` 的 `[[build.args]]` 和 `.github/workflows/main.yaml` 的 `build_args`。
+
+CI 會在 `runtime` 上建置 `runtime-test`，以 `ros2 run` 與 `ros2 launch` 分別啟動節點並確認就緒。任一測試失敗都會讓建置失敗。
+
+`runtime-test` 依 `ros-env` 編入的套件清單逐一檢查 `lib<pkg>__rosidl_typesupport_c.so`。`vision_interfaces` 和 `pipeline_scheduler_msgs` 從原始碼建置，隨 `/opt/interfaces/install` 帶入。若新增的介面套件由 apt 提供且基底映像未包含，請在 `runtime` 的 `apt-get install` 補上對應套件。
+
+`runtime-test` 依檔頭辨識 `/opt/app/install` 內 `lib/mask_compare_ros/` 下的 ELF 執行檔，略過腳本，逐一執行 `ldd`。若缺少函式庫或符號版本，測試會列出受影響的執行檔與缺少項目。找不到任何 ELF 執行檔也會讓建置失敗。
