@@ -204,3 +204,5 @@ docker run --rm <image> ros2 launch mask_compare_ros mask_compare.launch.xml
 CI 會在 `runtime` 上建置 `runtime-test`，以 `ros2 run` 與 `ros2 launch` 分別啟動節點並確認就緒。任一測試失敗都會讓建置失敗。
 
 `runtime-test` 依 `ros-env` 編入的套件清單逐一檢查 `lib<pkg>__rosidl_typesupport_c.so`。`vision_interfaces` 和 `pipeline_scheduler_msgs` 從原始碼建置，隨 `/opt/interfaces/install` 帶入。若新增的介面套件由 apt 提供且基底映像未包含，請在 `runtime` 的 `apt-get install` 補上對應套件。
+
+`runtime-test` 依檔頭辨識 `/opt/app/install` 內 `lib/mask_compare_ros/` 下的 ELF 執行檔，略過腳本，逐一執行 `ldd`。若缺少函式庫或符號版本，測試會列出受影響的執行檔與缺少項目。找不到任何 ELF 執行檔也會讓建置失敗。
