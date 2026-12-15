@@ -218,6 +218,8 @@ RUN set +u && \
         --cargo-args --release && \
     find /opt/app/install -type d -path '*/share/*/rust' -prune -exec rm -rf {} +
 
+RUN awk '/^pub mod / {print $3}' build/*/release/build/ros-env-*/out/interfaces.rs | sort -u > /ros-env-packages
+
 # hadolint ignore=DL3006
 FROM ${RUNTIME_IMAGE} AS runtime
 
@@ -253,5 +255,6 @@ COPY .base/dist/test/bats/smoke/runtime-test/ /smoke_test/
 COPY test/bats/smoke/shared/                  /smoke_test/
 COPY test/bats/smoke/runtime-test/            /smoke_test/
 COPY test/package_names.sh                    /smoke_test/
+COPY --from=builder /ros-env-packages          /smoke_test/
 
 RUN bats /smoke_test/

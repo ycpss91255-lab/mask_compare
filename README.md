@@ -202,3 +202,5 @@ docker run --rm <image> ros2 launch mask_compare_ros mask_compare.launch.xml
 `RUNTIME_IMAGE` 與 `BASE_IMAGE` 必須使用相同的 ROS 版本。升級時請同步更新 `setup.toml` 的 `[[build.args]]` 和 `.github/workflows/main.yaml` 的 `build_args`。
 
 CI 會在 `runtime` 上建置 `runtime-test`，以 `ros2 run` 與 `ros2 launch` 分別啟動節點並確認就緒。任一測試失敗都會讓建置失敗。
+
+`runtime-test` 依 `ros-env` 編入的套件清單逐一檢查 `lib<pkg>__rosidl_typesupport_c.so`。`vision_interfaces` 和 `pipeline_scheduler_msgs` 從原始碼建置，隨 `/opt/interfaces/install` 帶入。若新增的介面套件由 apt 提供且基底映像未包含，請在 `runtime` 的 `apt-get install` 補上對應套件。
