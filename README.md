@@ -186,4 +186,4 @@ just build   # 建 devel 映像，在容器裡 cargo build
 
 `just test` 的測試容器（compose 的 `test` 服務）使用 private IPC：`setup.toml` 的 `["stage:devel-test"]` 設 `"network.ipc" = "private"`。測試裡的 ROS 節點用 Fast DDS 共享記憶體傳輸，在 host IPC 下會把 `fastrtps_*` 檔寫進主機 `/dev/shm`，節點異常結束就留下並累積，也會經共享記憶體和主機或其他容器的 DDS 參與者互通。private IPC 讓這些檔案留在容器自己的 `/dev/shm`，容器移除時一起清掉，容器內節點之間仍走共享記憶體。`/dev/shm` 大小是 Docker 預設 64 MB，可用 `[resources] shm_size` 調整（只對非 host IPC 的服務生效）。devel 服務（`just docker run`）維持 `[network]` 的 `ipc = "host"`，執行期預設不變。
 
-目前的邊界差距用暴力法計算（每一對物體為 O(|A|×|B|)），大型 mask 搭配 `all_pairs` 時可能較慢；之後可以換成距離轉換，不影響輸出。
+每對物體的邊界差距計算耗時為 O(N₁ + N₂ + B₁ × B₂)，其中 N₁、N₂ 是兩張 mask 各自的總像素數，B₁、B₂ 是各自的邊界點數。兩張 mask 有共同前景像素時，`gap` 為 0，否則只比較邊界點來求最短距離。`hausdorff` 仍會比較兩邊的邊界點。鋸齒狀或棋盤狀 mask 的邊界點很多，兩邊點數相近時仍是 O(邊界點數²)。

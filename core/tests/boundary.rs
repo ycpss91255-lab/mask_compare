@@ -145,3 +145,68 @@ fn boundary_only_works_across_mask_sizes() {
     let d = boundary(rect(10, 10, 1, 1, 1, 1), rect(6, 4, 4, 4, 3, 3));
     assert_bd(&d, 13f64.sqrt(), 13f64.sqrt());
 }
+
+#[test]
+fn boundary_gap_compare_300px_squares_within_two_seconds() {
+    use std::time::{Duration, Instant};
+
+    let a = one("A", 1, rect(640, 480, 10, 309, 90, 389));
+    let b = one("B", 2, rect(640, 480, 330, 629, 90, 389));
+    let cfg = CompareConfig {
+        metrics: Metrics {
+            centroid: true,
+            boundary: true,
+            non_overlap: true,
+        },
+        pairing: Pairing::AllPairs,
+    };
+
+    let start = Instant::now();
+    let out = compare(&a, &b, &cfg).unwrap();
+    let elapsed = start.elapsed();
+    assert_eq!(out[0].boundary.as_ref().unwrap().gap, 21.0);
+    assert!(
+        elapsed <= Duration::from_secs(2),
+        "compare took {elapsed:?}, limit 2s"
+    );
+}
+
+fn brute_force_gap(width: usize, a: &[u8], b: &[u8]) -> f64 {
+    let mut min_sq = usize::MAX;
+    for (i, &p) in a.iter().enumerate() {
+        if p == 0 {
+            continue;
+        }
+        for (j, &q) in b.iter().enumerate() {
+            if q != 0 {
+                let dx = (i % width).abs_diff(j % width);
+                let dy = (i / width).abs_diff(j / width);
+                min_sq = min_sq.min(dx * dx + dy * dy);
+            }
+        }
+    }
+    (min_sq as f64).sqrt()
+}
+
+#[test]
+fn boundary_gap_matches_brute_force() {
+    let mut ring = rect_data(9, 9, 1, 7, 1, 7);
+    for y in 3..=5 {
+        ring[y * 9 + 3..=y * 9 + 5].fill(0);
+    }
+    let cases = [
+        ("ring", ring),
+        ("solid", rect_data(9, 9, 1, 7, 1, 7)),
+        ("center", rect_data(9, 9, 4, 4, 4, 4)),
+        ("corner", rect_data(9, 9, 8, 8, 8, 8)),
+        ("left", rect_data(9, 9, 0, 2, 2, 4)),
+        ("adjacent", rect_data(9, 9, 3, 5, 2, 4)),
+        ("bottom", rect_data(9, 9, 5, 7, 6, 8)),
+    ];
+    for (name_a, a) in &cases {
+        for (name_b, b) in &cases {
+            let actual = boundary(mask(9, 9, a), mask(9, 9, b)).gap;
+            assert_eq!(actual, brute_force_gap(9, a, b), "{name_a} vs {name_b}");
+        }
+    }
+}
