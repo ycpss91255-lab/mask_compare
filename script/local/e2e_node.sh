@@ -5,7 +5,7 @@ ws="$(mktemp -d)"
 mkdir "${ws}/src"
 cp -a Cargo.toml Cargo.lock core ros config schema launch "${ws}/src/"
 cd "${ws}"
-colcon build --base-paths src --packages-up-to mask_compare_ros >build.log 2>&1 || {
+timeout --kill-after=10 600 colcon build --base-paths src --packages-up-to mask_compare_ros >build.log 2>&1 || {
   tail -60 build.log >&2
   exit 1
 }
