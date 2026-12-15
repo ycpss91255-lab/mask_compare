@@ -1,0 +1,20 @@
+{
+  "normal": {
+    "states": ["STARTED", "DONE"],
+    "comparison": {
+      "centroid_dx": 3.0,
+      "centroid_dy": 0.0,
+      "centroid_distance": 3.0,
+      "boundary_hausdorff": 3.0,
+      "boundary_gap": 2.0,
+      "non_overlap_pixels": 8,
+      "overlap_pixels": 0,
+      "a_pixels": 4,
+      "b_pixels": 4
+    }
+  },
+  "skipped": {
+    "states": ["STARTED", "FAILED"],
+    "detail_contains": "input 'reference' missing"
+  }
+}
