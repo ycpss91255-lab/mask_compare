@@ -179,10 +179,13 @@ CONTINUOUS 的配對：
 所有指令都在 Docker 容器內執行，主機只需要 `just` 與 `docker`。`mask_compare_ros` 建置時需要已 source 的 ROS 環境（`ROS_DISTRO`、`AMENT_PREFIX_PATH`），容器內已設定好：
 
 ```sh
+just e2e     # 建置並啟動實際 ROS 節點，驗證兩個合成情境
 just test    # 建 devel-test 映像，跑 test/bats/ 的 unit、repo、image 測試（含 cargo test --workspace）
 just lint    # cargo fmt --check 與 clippy（警告視為錯誤）
 just build   # 建 devel 映像，在容器裡 cargo build
 ```
+
+從乾淨的 clone 或 git worktree 直接執行 `just e2e`，無須先跑 `just test`。容器會用 `example/mask_compare.param.yaml` 啟動節點，依 `example/scenario.json` 送出指令與輸入，再逐項列出實際值、`example/expected.json` 的預期值與容差。正常情境會比對兩個中心相距 3 pixel 的 2×2 方塊。略過 reference 時，預期節點回報 FAILED、說明缺少 reference 且不發布結果。兩個情境都符合預期時，最後一行為 `E2E PASS`，結束碼為 0。失敗時印出 `E2E FAIL`，結束碼非 0。
 
 `just test` 的測試容器（compose 的 `test` 服務）使用 private IPC：`setup.toml` 的 `["stage:devel-test"]` 設 `"network.ipc" = "private"`。測試裡的 ROS 節點用 Fast DDS 共享記憶體傳輸，在 host IPC 下會把 `fastrtps_*` 檔寫進主機 `/dev/shm`，節點異常結束就留下並累積，也會經共享記憶體和主機或其他容器的 DDS 參與者互通。private IPC 讓這些檔案留在容器自己的 `/dev/shm`，容器移除時一起清掉，容器內節點之間仍走共享記憶體。`/dev/shm` 大小是 Docker 預設 64 MB，可用 `[resources] shm_size` 調整（只對非 host IPC 的服務生效）。devel 服務（`just docker run`）維持 `[network]` 的 `ipc = "host"`，執行期預設不變。
 
