@@ -53,3 +53,7 @@ JSON
   [ "${status}" -eq 0 ]
   [ "${lines[-1]}" = "E2E PASS" ]
 }
+
+@test "e2e parameters match the node defaults" {
+  cmp "${RS_SRC}/example/mask_compare.param.yaml" "${RS_SRC}/config/mask_compare.param.yaml"
+}
