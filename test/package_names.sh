@@ -1,0 +1,2 @@
+PKG=mask_compare_ros
+CORE=mask_compare_core
