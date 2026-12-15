@@ -9,3 +9,6 @@ lint:
 [positional-arguments]
 build *args:
     ./script/local/build.sh "$@"
+
+e2e:
+    @./script/local/e2e.sh
