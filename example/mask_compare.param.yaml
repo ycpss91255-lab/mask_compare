@@ -1,0 +1,37 @@
+/**:
+  ros__parameters:
+    topics:
+      input:
+        target: ~/input/target
+        reference: ~/input/reference
+      output:
+        result: ~/output/result
+    qos:
+      input:
+        target:
+          reliability: reliable
+          durability: volatile
+          history: keep_last
+          depth: 10
+        reference:
+          reliability: reliable
+          durability: volatile
+          history: keep_last
+          depth: 10
+      output:
+        result:
+          reliability: reliable
+          durability: volatile
+          history: keep_last
+          depth: 10
+    metrics:
+      centroid: true
+      boundary: true
+      non_overlap: true
+    pairing: all_pairs
+    scheduler:
+      step: mask_compare
+      node: /pipeline_scheduler
+      wiring:
+        enabled: true
+      input_buffer: 10

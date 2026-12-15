@@ -1,0 +1,17 @@
+{"sched": "/pipeline_scheduler",
+ "target": "/e2e/mask_compare/input/target",
+ "reference": "/e2e/mask_compare/input/reference",
+ "result": "/e2e/mask_compare/output/result",
+ "linger": 1.0,
+ "steps": [
+  {"command": {"mode": "ONCE", "request_id": "normal", "step": "mask_compare", "timeout_ms": 5000}},
+  {"send": {"port": "target", "request_id": "normal", "prompt": "part",
+    "instances": [{"id": 1, "width": 8, "height": 8, "fg": [[1,1],[2,1],[1,2],[2,2]]}]}},
+  {"send": {"port": "reference", "request_id": "normal", "prompt": "slot",
+    "instances": [{"id": 7, "width": 8, "height": 8, "fg": [[4,1],[5,1],[4,2],[5,2]]}]}},
+  {"wait_status": {"request_id": "normal", "state": "DONE", "within": 10}},
+  {"command": {"mode": "ONCE", "request_id": "skipped", "step": "mask_compare", "timeout_ms": 5000, "skipped_inputs": ["reference"]}},
+  {"send": {"port": "target", "request_id": "skipped", "prompt": "part",
+    "instances": [{"id": 1, "width": 8, "height": 8, "fg": [[1,1]]}]}},
+  {"wait_status": {"request_id": "skipped", "state": "FAILED", "within": 10}}
+ ]}
